@@ -209,7 +209,6 @@ public class GdbServer extends Node implements Element, ModelStateObserverTyped 
                     "-c", "target create $_TARGETNAME riscv -chain-position $_TARGETNAME",
                     "-c", "gdb_port 3333",
                     "-c", "init",
-                    "-c", "halt",
                     "-d3"
             );
 

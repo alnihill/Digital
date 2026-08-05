@@ -36,6 +36,7 @@ import de.neemann.digital.gui.components.graphics.LedMatrix;
 import de.neemann.digital.gui.components.graphics.VGA;
 import de.neemann.digital.gui.components.terminal.Keyboard;
 import de.neemann.digital.gui.components.terminal.Terminal;
+import de.neemann.digital.gui.components.terminal.InteractiveTerminal;
 import de.neemann.digital.lang.Lang;
 import de.neemann.digital.testing.TestCaseElement;
 import org.slf4j.Logger;
@@ -152,6 +153,7 @@ public class ElementLibrary implements Iterable<ElementLibrary.ElementContainer>
                         .add(new LibraryNode(Lang.get("lib_peripherals"))
                                 .add(Keyboard.DESCRIPTION)
                                 .add(Terminal.DESCRIPTION)
+                                .add(InteractiveTerminal.DESCRIPTION)
                                 .add(GdbServer.DESCRIPTION)
                                 .add(Telnet.DESCRIPTION)
                                 .add(VGA.DESCRIPTION)
