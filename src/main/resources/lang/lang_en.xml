@@ -291,6 +291,21 @@
         It can be used to trigger an interrupt.
     </string>
 
+    <string name="elem_FileMapper">File Mapper</string>
+    <string name="elem_FileMapper_tt">You can load, read, write, and save a file.
+    </string>
+    <string name="elem_FileMapper_pin_C">Clock.
+    </string>
+    <string name="elem_FileMapper_pin_A">The address to read or write. 0x00-0xFF is the null-terminated path of the
+        file to interact with. 0x100 is a 4-byte command to execute (1: load the file, 2: save the file). 0x104 is a 4-byte
+        status (0: idle, 1: success, 2: file not found, 3: IO error). 0x108 is a 4-byte register containing the loaded file's
+        size. 0x1000 and onward contains the bytes of the file.
+    </string>
+    <string name="elem_FileMapper_pin_Din">The data to write to the address space.</string>
+    <string name="elem_FileMapper_pin_we">A high at this input enables writing to the address space.</string>
+    <string name="elem_FileMapper_pin_re">A high at this input enables reading from the address space.</string>
+    <string name="elem_FileMapper_pin_out">The 32-bit word at the specififed address.</string>
+
     <string name="elem_GdbServer">GDB Server</string>
     <string name="elem_GdbServer_tt">Exposes a GDB remote serial protocol server, allowing an external debugger to
         connect to the simulation via JTAG. The four JTAG signals (TCK, TMS, TDI, TDO) must be

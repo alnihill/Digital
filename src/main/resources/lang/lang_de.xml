@@ -343,7 +343,7 @@
     </string>
     <string name="elem_Terminal_pin_en">Ein High an diesem Eingang aktiviert den Takteingang.</string>
 
-    <string name="elem_InteractiveTerminal">Interaktives Terminal</string>
+    <string name="elem_InteractiveTerminal">Interaktives Terminal - TODO DE TRANSLATION</string>
     <string name="elem_InteractiveTerminal_tt">Sie können ASCII-Zeichen in dieses Terminal
         schreiben. Das Terminal öffnet ein eigenes Fenster, um die Ausgabe zu visualisieren. Sie
         können auch ASCII-Zeichen daraus lesen.</string>
@@ -359,7 +359,22 @@
     <string name="elem_InteractiveTerminal_pin_av">Dieser Ausgang zeigt an, dass Zeichen verfügbar
         sind. Er kann verwendet werden, um einen Interrupt auszulösen.</string>
 
-    <string name="elem_GdbServer">GDB Server</string>
+    <string name="elem_FileMapper">File Mapper - TODO DE TRANSLATION</string>
+    <string name="elem_FileMapper_tt">You can load, read, write, and save a file.
+    </string>
+    <string name="elem_FileMapper_pin_C">Clock.
+    </string>
+    <string name="elem_FileMapper_pin_A">The address to read or write. 0x00-0xFF is the null-terminated path of the
+        file to interact with. 0x100 is a 4-byte command to execute (1: load the file, 2: save the file). 0x104 is a 4-byte
+        status (0: idle, 1: success, 2: file not found, 3: IO error). 0x108 is a 4-byte register containing the loaded file's
+        size. 0x1000 and onward contains the bytes of the file.
+    </string>
+    <string name="elem_FileMapper_pin_Din">The data to write to the address space.</string>
+    <string name="elem_FileMapper_pin_we">A high at this input enables writing to the address space.</string>
+    <string name="elem_FileMapper_pin_re">A high at this input enables reading from the address space.</string>
+    <string name="elem_FileMapper_pin_out">The 32-bit word at the specififed address.</string>
+
+    <string name="elem_GdbServer">GDB Server - TODO DE TRANSLATION</string>
     <string name="elem_GdbServer_tt">Stellt einen GDB-Remote-Serial-Protocol-Server bereit, über den
         ein externer Debugger
         per JTAG eine Verbindung zur Simulation aufbauen kann. Die vier JTAG-Signale (TCK, TMS, TDI,

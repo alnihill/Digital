@@ -135,6 +135,7 @@ public class ElementLibrary implements Iterable<ElementLibrary.ElementContainer>
                         .add(Probe.DESCRIPTION)
                         .add(DummyElement.DATADESCRIPTION)
                         .add(ScopeTrigger.DESCRIPTION)
+                        .add(FileMapper.DESCRIPTION)
                         .add(new LibraryNode(Lang.get("lib_displays"))
                                 .add(RGBLED.DESCRIPTION)
                                 .add(Out.POLARITYAWARELEDDESCRIPTION)
