@@ -1685,6 +1685,7 @@ public final class Main extends JFrame implements ClosingWindowListener.ConfirmS
                 library.setRootFilePath(filename.getParentFile());
                 if (library.getWarningMessage() != null)
                     SwingUtilities.invokeLater(new ErrorMessage(library.getWarningMessage().toString()).setComponent(this));
+                FileMapper.setLibraryRoot(library.getRootFilePath());
             }
             Circuit circuit = Circuit.loadCircuit(filename, shapeFactory);
             circuitComponent.setCircuit(circuit);
