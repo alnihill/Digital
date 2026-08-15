@@ -18,6 +18,8 @@ import java.awt.*;
 import java.awt.datatransfer.Clipboard;
 import java.awt.datatransfer.StringSelection;
 import java.awt.event.ActionEvent;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 
@@ -26,8 +28,8 @@ import java.awt.event.KeyEvent;
  */
 public final class InteractiveTerminalDialog extends JDialog {
     private final JTextArea textArea;
-    private final int width;
-    private int pos;
+    private final JScrollPane scrollPane;
+    private boolean stickToBottom = true;
 
     // Keyboard buffer
     private final Object textLock = new Object();
@@ -49,12 +51,16 @@ public final class InteractiveTerminalDialog extends JDialog {
         this.node = node;
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
-        width = attr.get(Keys.TERM_WIDTH);
-        textArea = new JTextArea(attr.get(Keys.TERM_HEIGHT), width);
+        textArea = new JTextArea(attr.get(Keys.TERM_HEIGHT), attr.get(Keys.TERM_WIDTH));
         textArea.setFont(new Font("monospaced", Font.PLAIN, Screen.getInstance().getFontSize()));
         textArea.setEditable(false);
         textArea.setFocusable(true);
         textArea.setFocusTraversalKeysEnabled(false);
+        // Wrap at the character grid, not word boundaries, like a real terminal,
+        // and make the text area always track the viewport width so it fills
+        // (and re-wraps to) whatever size the dialog is resized to.
+        textArea.setLineWrap(true);
+        textArea.setWrapStyleWord(false);
 
         // Attach key listener directly to the terminal's text area
         textArea.addKeyListener(new KeyAdapter() {
@@ -74,7 +80,23 @@ public final class InteractiveTerminalDialog extends JDialog {
             }
         });
 
-        getContentPane().add(new JScrollPane(textArea));
+        scrollPane = new JScrollPane(textArea);
+        // Track whether the user is currently following the latest output,
+        // so we know whether a resize should keep them pinned to the bottom
+        // or leave them wherever they scrolled to.
+        scrollPane.getVerticalScrollBar().addAdjustmentListener(e -> stickToBottom = isAtBottom());
+        // Shrinking the width forces the wrapped content to take up more
+        // lines, which can newly introduce (or grow) a vertical scrollbar.
+        // Only re-anchor to the bottom if that's where the user already was;
+        // otherwise leave their scroll position alone.
+        textArea.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                if (stickToBottom)
+                    scrollToBottom();
+            }
+        });
+        getContentPane().add(scrollPane);
 
         // Setup Toolbar
         JToolBar toolBar = new JToolBar();
@@ -117,26 +139,42 @@ public final class InteractiveTerminalDialog extends JDialog {
         switch (value) {
             case 13:
             case 10:
-                pos = 0;
                 textArea.append("\n");
                 break;
             case 8:
-                CharDeleter cd = new CharDeleter(textArea.getText(), pos).delete();
-                textArea.setText(cd.getText());
-                pos = cd.getPos();
+                deleteLastChar();
                 break;
             case 12:
-                pos = 0;
                 textArea.setText("");
                 break;
             default:
-                textArea.append("" + value);
-                pos++;
-                if (pos == width) {
-                    pos = 0;
-                    textArea.append("\n");
-                }
+                textArea.append(String.valueOf(value));
         }
+        textArea.setCaretPosition(textArea.getDocument().getLength());
+        scrollToBottom();
+    }
+
+    private void deleteLastChar() {
+        int len = textArea.getDocument().getLength();
+        if (len > 0)
+            textArea.replaceRange("", len - 1, len);
+    }
+
+    private boolean isAtBottom() {
+        JScrollBar bar = scrollPane.getVerticalScrollBar();
+        return bar.getValue() + bar.getVisibleAmount() >= bar.getMaximum();
+    }
+
+    /**
+     * Scrolls the view to the latest output. Called when new characters
+     * arrive, and from the resize listener only when the user was already
+     * following the bottom (see stickToBottom).
+     */
+    private void scrollToBottom() {
+        SwingUtilities.invokeLater(() -> {
+            JScrollBar bar = scrollPane.getVerticalScrollBar();
+            bar.setValue(bar.getMaximum());
+        });
     }
 
     private static final class MyTerminal implements InteractiveTerminalInterface {

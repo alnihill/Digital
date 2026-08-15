@@ -15,17 +15,24 @@ import de.neemann.digital.core.element.Keys;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 
 import static de.neemann.digital.core.element.PinInfo.input;
 
 /**
- * A component that memory-maps a file from the host filesystem.
+ * A component that memory-maps one or more files from the host filesystem.
+ * Each file is addressed through a numeric "handle": write the desired
+ * handle number to the handle register to select which file subsequent
+ * commands, status reads and data-window accesses apply to.
  */
 public class FileMapper extends Node implements Element {
 
     /**
-     * The file mapper description.
+     * The description.
      */
     public static final ElementTypeDescription DESCRIPTION = new ElementTypeDescription(FileMapper.class,
             input("A"),
@@ -35,6 +42,7 @@ public class FileMapper extends Node implements Element {
             input("re"),
             input("C").setClock())
             .addAttribute(Keys.ROTATE)
+            .addAttribute(Keys.BITS)
             .addAttribute(Keys.LABEL);
 
     // Root
@@ -50,40 +58,63 @@ public class FileMapper extends Node implements Element {
     private final ObservableValue out;
     private final ObservableValue out2;
 
+    private final int bytesPerWord;
+
     // Internal State
     private boolean lastClock;
     private boolean readEnableVal;
 
     // MMIO Registers
-    private final char[] pathBuffer = new char[256];
-    private int status = 0;   // 0=Idle, 1=Success, 2=Not Found, 3=Error
-    private int fileSize = 0;
-    private byte[] fileData = new byte[0];
+    private final byte[] pathBuffer = new byte[256];
+    private int currentHandle = 0;
+    private final Map<Integer, FileSlot> slots = new HashMap<>();
 
     // Address Constants
-    private static final long ADDR_CMD    = 0x0100;
-    private static final long ADDR_STATUS = 0x0104;
-    private static final long ADDR_SIZE   = 0x0108;
-    private static final long DATA_WINDOW = 0x1000; // word-addressed: each step of addr = 4 bytes in fileData
+    private final long addrCmd;
+    private final long addrStatus;
+    private final long addrSize;
+    private final long addrHandle;
+    private static final long DATA_WINDOW = 0x1000;
+
+    // Standard Command Constants
+    private static final int CMD_OPEN_READ   = 1; // Read-only. Fails if missing.
+    private static final int CMD_OPEN_WRITE  = 2; // Write. Empties buffer / creates new.
+    private static final int CMD_OPEN_RW     = 3; // Read/Write. Loads existing, creates if missing.
+    private static final int CMD_SAVE        = 4; // Flushes buffer to disk.
 
     /**
-     * Sets the library location/root for relative file paths.
-     *
-     * @param libraryRoot the library location
+     * Per-handle file state: the data buffer, the last operation's status,
+     * and a flag marking whether the buffer is allowed to be saved.
+     */
+    private static final class FileSlot {
+        private byte[] data = new byte[0];
+        private int status = 0; // 0=Idle, 1=Success, 2=Not Found, 3=Error
+        private boolean writable = false;
+    }
+
+    /**
+     * Sets the root of the library so that relative paths work.
+     * @param libraryRoot the root for relative paths
      */
     public static void setLibraryRoot(File libraryRoot) {
         FileMapper.libraryRoot = libraryRoot;
     }
 
     /**
-     * Creates a new FileMapper instance.
-     *
-     * @param attributes the element attributes
+     * Constructs the component!
+     * @param attributes the element attributes!
      */
     public FileMapper(ElementAttributes attributes) {
         super(true);
-        out = new ObservableValue("out", 32).setToHighZ().setPinDescription(DESCRIPTION);
-        out2 = new ObservableValue("out2", 32).setToHighZ().setPinDescription(DESCRIPTION);
+        int bits = attributes.get(Keys.BITS);
+        bytesPerWord = Math.max(1, (bits + 7) / 8);
+        out = new ObservableValue("out", bits).setToHighZ().setPinDescription(DESCRIPTION);
+        out2 = new ObservableValue("out2", bits).setToHighZ().setPinDescription(DESCRIPTION);
+
+        addrCmd = 0x0100;
+        addrStatus = addrCmd + bytesPerWord;
+        addrSize = addrStatus + bytesPerWord;
+        addrHandle = addrSize + bytesPerWord;
     }
 
     @Override
@@ -101,33 +132,61 @@ public class FileMapper extends Node implements Element {
         return new ObservableValues(out, out2);
     }
 
+    private long maskToWord(long value) {
+        if (bytesPerWord >= 8) return value;
+        return value & ((1L << (8 * bytesPerWord)) - 1);
+    }
+
+    private FileSlot slotFor(int handle) {
+        return slots.computeIfAbsent(handle, h -> new FileSlot());
+    }
+
+    private void writeWord(byte[] buffer, int offset, long data) {
+        if (offset < 0) return;
+        for (int i = 0; i < bytesPerWord; i++) {
+            if (offset + i < buffer.length) {
+                buffer[offset + i] = (byte) (data >> (8 * i));
+            }
+        }
+    }
+
+    private int readWord(byte[] buffer, int offset) {
+        if (offset < 0) return 0;
+        int data = 0;
+        for (int i = 0; i < bytesPerWord; i++) {
+            if (offset + i < buffer.length) {
+                data |= (buffer[offset + i] & 0xFF) << (8 * i);
+            }
+        }
+        return data;
+    }
+
     @Override
     public void readInputs() throws NodeException {
         boolean clockVal = clock.getBool();
         readEnableVal = re.getBool();
 
-        if (clockVal && !lastClock) {
-            if (we.getBool()) {
-                long addr = addrIn.getValue();
-                long data = dataIn.getValue();
+        if (clockVal && !lastClock && we.getBool()) {
+            long rawAddr = addrIn.getValue() * bytesPerWord;
+            long data = dataIn.getValue();
 
-                if (addr >= 0 && addr < 256) {
-                    pathBuffer[(int) addr] = (char) data;
-                } else if (addr == ADDR_CMD) {
-                    if (data == 1) {
-                        loadFile();
-                    } else if (data == 2) {
-                        saveFile();
-                    }
-                } else if (addr >= DATA_WINDOW) {
-                    long wordOffset = addr - DATA_WINDOW;
-                    long byteOffset = wordOffset * 4;
-                    if (byteOffset >= 0 && byteOffset + 3 < fileData.length) {
-                        fileData[(int) byteOffset] = (byte) data;
-                        fileData[(int) byteOffset + 1] = (byte) (data >> 8);
-                        fileData[(int) byteOffset + 2] = (byte) (data >> 16);
-                        fileData[(int) byteOffset + 3] = (byte) (data >> 24);
-                    }
+            if (rawAddr >= 0 && rawAddr < pathBuffer.length) {
+                writeWord(pathBuffer, (int) rawAddr, data);
+            } else if (rawAddr == addrHandle) {
+                currentHandle = (int) maskToWord(data);
+            } else if (rawAddr == addrCmd) {
+                executeCommand((int) maskToWord(data));
+            } else if (rawAddr == addrSize) {
+                FileSlot slot = slotFor(currentHandle);
+                if (slot.writable) {
+                    int newSize = Math.max(0, (int) maskToWord(data));
+                    slot.data = Arrays.copyOf(slot.data, newSize);
+                }
+            } else if (rawAddr >= DATA_WINDOW) {
+                FileSlot slot = slotFor(currentHandle);
+                int byteOffset = (int) (rawAddr - DATA_WINDOW);
+                if (slot.writable) {
+                    writeWord(slot.data, byteOffset, data);
                 }
             }
         }
@@ -145,86 +204,90 @@ public class FileMapper extends Node implements Element {
         }
     }
 
-    /**
-     * Resolves the value visible at the given address, shared by both
-     * read ports (out/A and out2/B).
-     *
-     * @param addr the address to read
-     * @return the value at that address
-     */
     private int readAt(long addr) {
-        if (addr >= 0 && addr < 256) {
-            return pathBuffer[(int) addr];
-        } else if (addr == ADDR_STATUS) {
-            return status;
-        } else if (addr == ADDR_SIZE) {
-            return fileSize;
-        } else if (addr >= DATA_WINDOW) {
-            long byteOffset = (addr & ~3L) - DATA_WINDOW;
-            if (byteOffset >= 0 && byteOffset + 3 < fileData.length) {
-                System.out.printf("Reading: 0x%X\n", addr);
-                int data = ((fileData[(int) byteOffset + 3]) << 24) | ((fileData[(int) byteOffset + 2] & 0xFF) << 16) | ((fileData[(int) byteOffset + 1] & 0xFF) << 8) | (fileData[(int) byteOffset] & 0xFF);
-                System.out.printf("Byte 0: 0x%X\n", fileData[(int) byteOffset] & 0xFF);
-                System.out.printf("Data: 0x%X\n", data);
-
-                System.out.println("HEXDUMP:");
-                System.out.println(java.util.HexFormat.of().formatHex(fileData, 0, 64));
-
-                System.out.println("---");
-                return data;
-            } else {
-                return 0;
-            }
-        } else {
-            return 0;
+        long rawAddr = addr * bytesPerWord;
+        if (rawAddr >= 0 && rawAddr < pathBuffer.length) {
+            return readWord(pathBuffer, (int) rawAddr);
+        } else if (rawAddr == addrHandle) {
+            return (int) maskToWord(currentHandle);
+        } else if (rawAddr == addrStatus) {
+            return (int) maskToWord(slotFor(currentHandle).status);
+        } else if (rawAddr == addrSize) {
+            return (int) maskToWord(slotFor(currentHandle).data.length);
+        } else if (rawAddr >= DATA_WINDOW) {
+            int byteOffset = (int) (rawAddr - DATA_WINDOW);
+            return readWord(slotFor(currentHandle).data, byteOffset);
         }
+        return 0;
     }
 
-    /**
-     * Resolves the path from the string buffer.
-     */
     private File getResolvedFile() {
         int len = 0;
         while (len < pathBuffer.length && pathBuffer[len] != 0) {
             len++;
         }
-        String pathString = new String(pathBuffer, 0, len);
+        String pathString = new String(pathBuffer, 0, len, StandardCharsets.ISO_8859_1);
         return libraryRoot.toPath().resolve(pathString).toFile();
     }
 
-    /**
-     * Loads the file from the filesystem into the byte array.
-     */
-    private void loadFile() {
+    private void executeCommand(int cmd) {
+        FileSlot slot = slotFor(currentHandle);
+        switch (cmd) {
+            case CMD_OPEN_READ:
+                loadFromDisk(slot, false, false);
+                break;
+            case CMD_OPEN_WRITE:
+                slot.data = new byte[0];
+                slot.writable = true;
+                slot.status = 1; // Success
+                break;
+            case CMD_OPEN_RW:
+                loadFromDisk(slot, true, true);
+                break;
+            case CMD_SAVE:
+                saveToDisk(slot);
+                break;
+            default:
+                slot.status = 3; // Unknown Command Error
+                break;
+        }
+    }
+
+    private void loadFromDisk(FileSlot slot, boolean writable, boolean createIfMissing) {
         try {
             File f = getResolvedFile();
             if (f.exists() && f.isFile()) {
-                fileData = Files.readAllBytes(f.toPath());
-                fileSize = fileData.length;
-                status = 1; // Success
+                slot.data = Files.readAllBytes(f.toPath());
+                slot.writable = writable;
+                slot.status = 1; // Success
+            } else if (createIfMissing) {
+                slot.data = new byte[0];
+                slot.writable = writable;
+                slot.status = 1; // Success (Virtually created in memory)
             } else {
-                fileData = new byte[0];
-                fileSize = 0;
-                status = 2; // Not Found
+                slot.data = new byte[0];
+                slot.writable = writable;
+                slot.status = 2; // Not Found
             }
         } catch (IOException e) {
-            fileData = new byte[0];
-            fileSize = 0;
-            status = 3; // IO Error
+            slot.data = new byte[0];
+            slot.writable = false;
+            slot.status = 3; // Error
             System.err.println("FileMapper Load Error: " + e.getMessage());
         }
     }
 
-    /**
-     * Saves the current byte array back to the filesystem.
-     */
-    private void saveFile() {
+    private void saveToDisk(FileSlot slot) {
+        if (!slot.writable) {
+            slot.status = 3; // Error - handle wasn't opened for writing
+            return;
+        }
         try {
             File f = getResolvedFile();
-            Files.write(f.toPath(), fileData);
-            status = 1; // Success
+            Files.write(f.toPath(), slot.data);
+            slot.status = 1; // Success
         } catch (IOException e) {
-            status = 3; // IO Error
+            slot.status = 3; // IO Error
             System.err.println("FileMapper Save Error: " + e.getMessage());
         }
     }
