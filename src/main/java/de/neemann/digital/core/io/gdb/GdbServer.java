@@ -41,7 +41,12 @@ public class GdbServer extends Node implements Element, ModelStateObserverTyped 
     public static final ElementTypeDescription DESCRIPTION
             = new ElementTypeDescription(GdbServer.class, input("TDO"), input("C").setClock())
             .addAttribute(Keys.ROTATE)
-            .addAttribute(Keys.LABEL);
+            .addAttribute(Keys.LABEL)
+            .addAttribute(Keys.OPENOCD_DEBUG_LEVEL)
+            .addAttribute(Keys.OPENOCD_CHIP_NAME)
+            .addAttribute(Keys.JTAG_IR_LEN)
+            .addAttribute(Keys.JTAG_EXPECTED_ID)
+            .addAttribute(Keys.GDB_PORT);
 
     private final ObservableValue tckOut;
     private final ObservableValue tmsOut;
@@ -65,6 +70,12 @@ public class GdbServer extends Node implements Element, ModelStateObserverTyped 
     private volatile Socket activeClient;
     private Thread serverThread;
     private Process openocdProcess;
+    private int openocdDebugLevel;
+    private String openocdChipname;
+    private int jtagIrlen;
+    private int jtagExpectedId;
+    private int gdbPort;
+    private int bitbangPort;
     private volatile boolean shuttingDown = false;
 
     /**
@@ -77,6 +88,11 @@ public class GdbServer extends Node implements Element, ModelStateObserverTyped 
         tckOut = new ObservableValue("TCK", 1).setPinDescription(DESCRIPTION);
         tmsOut = new ObservableValue("TMS", 1).setPinDescription(DESCRIPTION);
         tdiOut = new ObservableValue("TDI", 1).setPinDescription(DESCRIPTION);
+        openocdDebugLevel = attributes.get(Keys.OPENOCD_DEBUG_LEVEL);
+        openocdChipname = attributes.get(Keys.OPENOCD_CHIP_NAME);
+        jtagIrlen = attributes.get(Keys.JTAG_IR_LEN);
+        jtagExpectedId = attributes.get(Keys.JTAG_EXPECTED_ID);
+        gdbPort = attributes.get(Keys.GDB_PORT);
     }
 
     @Override
@@ -85,6 +101,13 @@ public class GdbServer extends Node implements Element, ModelStateObserverTyped 
         clockIn = inputs.get(1).addObserverToValue(this);
 
         if (serverThread == null) {
+            try {
+                serverSocket = new ServerSocket(0);
+                bitbangPort = serverSocket.getLocalPort();
+            } catch (IOException e) {
+                System.err.println("GdbServer: Failed to start bitbang server: " + e.getMessage());
+            }
+
             serverThread = new Thread(this::runServer);
             serverThread.setDaemon(true);
             serverThread.setName("GdbServer-Server");
@@ -200,16 +223,16 @@ public class GdbServer extends Node implements Element, ModelStateObserverTyped 
             ProcessBuilder pb = new ProcessBuilder(
                     "openocd",
                     "-c", "adapter driver remote_bitbang",
-                    "-c", "remote_bitbang port 9824",
+                    "-c", "remote_bitbang port " + bitbangPort,
                     "-c", "remote_bitbang host 127.0.0.1",
                     "-c", "adapter speed 10000",
-                    "-c", "set _CHIPNAME riscv",
-                    "-c", "jtag newtap $_CHIPNAME cpu -irlen 5 -expected-id 0x01",
+                    "-c", "set _CHIPNAME " + openocdChipname,
+                    "-c", "jtag newtap $_CHIPNAME cpu -irlen " + jtagIrlen + " -expected-id " + jtagExpectedId,
                     "-c", "set _TARGETNAME $_CHIPNAME.cpu",
                     "-c", "target create $_TARGETNAME riscv -chain-position $_TARGETNAME",
-                    "-c", "gdb_port 3333",
+                    "-c", "gdb_port " + gdbPort,
                     "-c", "init",
-                    "-d3"
+                    "-d" + openocdDebugLevel
             );
 
             // Redirects OpenOCD's stdout/stderr to your Java console
@@ -224,9 +247,6 @@ public class GdbServer extends Node implements Element, ModelStateObserverTyped 
 
     private void runServer() {
         try {
-            serverSocket = new ServerSocket(9824);
-            System.out.println("GdbServer: Listening on port 9824...");
-
             while (!Thread.currentThread().isInterrupted()) {
                 try {
                     activeClient = serverSocket.accept();

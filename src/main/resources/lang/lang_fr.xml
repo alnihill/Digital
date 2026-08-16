@@ -2688,8 +2688,8 @@ ligne d'en-tête utilisée pour spécifier les signaux testés.&lt;/p&gt;
     <string name="key_telnetEscape_tt">Si activé, les commandes de contrôle Telnet sont évaluées.
         De plus, le serveur envoie les commandes SGA et ECHO. Si cette option est désactivée,
         le serveur est un simple serveur TCP.</string>
-    <string name="key_port">Port</string>
-    <string name="key_port_tt">Le port ouvert par le serveur.</string>
+    <string name="key_gdbPort">Port</string>
+    <string name="key_gdbPort_tt">Le port ouvert par le serveur.</string>
     <string name="key_skipHDL">Ignorer lors de l'exportation en Verilog/VHDL</string>
     <string name="key_skipHDL_tt">Ignore la génération des composants internes au circuit lors de l'exportation en
         Verilog ou VHDL. Les références au circuit sont gardées, permettant de fournir une

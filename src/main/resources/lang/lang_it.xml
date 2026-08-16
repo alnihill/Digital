@@ -1303,8 +1303,8 @@ In the file howTo.md you can find more details about translations.
     <string name="key_telnetEscape_tt">Se impostato, i comandi di controllo Telnet sono valutati.
         In aggiunta, il server invia i comandi SGA e ECHO. Se questa opzione è disabilitata,
         il server è un semplice server TCP.</string>
-    <string name="key_port">Porta</string>
-    <string name="key_port_tt">La porta che viene aperta dal server.</string>
+    <string name="key_gdbPort">Porta</string>
+    <string name="key_gdbPort_tt">La porta che viene aperta dal server.</string>
     <string name="key_colorScheme">Schema di colori</string>
     <string name="key_colorScheme_DEFAULT">Normale</string>
     <string name="key_colorScheme_DARK">Scuro</string>

@@ -301,10 +301,12 @@
         status (0: idle, 1: success, 2: file not found, 3: IO error). 0x108 is a 4-byte register containing the loaded file's
         size. 0x1000 and onward contains the bytes of the file.
     </string>
+    <string name="elem_FileMapper_pin_B">The address to read through out2. Same addressing scheme as A.</string>
     <string name="elem_FileMapper_pin_Din">The data to write to the address space.</string>
     <string name="elem_FileMapper_pin_we">A high at this input enables writing to the address space.</string>
     <string name="elem_FileMapper_pin_re">A high at this input enables reading from the address space.</string>
-    <string name="elem_FileMapper_pin_out">The 32-bit word at the specififed address.</string>
+    <string name="elem_FileMapper_pin_out1">The 32-bit word at the specififed address A.</string>
+    <string name="elem_FileMapper_pin_out2">The 32-bit word at the specififed address B.</string>
 
     <string name="elem_GdbServer">GDB Server</string>
     <string name="elem_GdbServer_tt">Exposes a GDB remote serial protocol server, allowing an external debugger to
@@ -1714,8 +1716,8 @@
     <string name="key_telnetEscape_tt">If set, the Telnet control commands are evaluated.
         In addition, the server sends the SGA and ECHO commands. If this option is disabled,
         the server is a simple TCP server.</string>
-    <string name="key_port">Port</string>
-    <string name="key_port_tt">The port to be opened by the server.</string>
+    <string name="key_telnetPort">Port</string>
+    <string name="key_telnetPort_tt">The port to be opened by the server.</string>
 
     <string name="key_openRemotePort">Allow remote connection</string>
     <string name="key_openRemotePort_tt">If set, a TCP/IP port is opened, through which the control of the
@@ -1727,6 +1729,21 @@
     <string name="key_skipHDL_tt">Skips generating the internals of the circuit in Verilog/VHDL
         export. The references to the circuit are kept, making it possible to override the
         implementation.</string>
+
+    <string name="key_gdbPort">Port</string>
+    <string name="key_gdbPort_tt">The port to be opened by the server.</string>
+
+    <string name="key_openOCDDebugLevel">Debug Level</string>
+    <string name="key_openOCDDebugLevel_tt">The debug level/verbosity for the OpenOCD server.</string>
+
+    <string name="key_openOCDChipName">Chip Name</string>
+    <string name="key_openOCDChipName_tt">The chip name that OpenOCD should expect to interact with.</string>
+
+    <string name="key_jtagIrLen">IR Len</string>
+    <string name="key_jtagIrLen_tt">The JTAG IR len that OpenOCD should expect to interact with.</string>
+
+    <string name="key_jtagExpectedId">Expected ID</string>
+    <string name="key_jtagExpectedId_tt">The JTAG ID that OpenOCD should expect. Not particularly important.</string>
 
     <string name="msg_bigEndian">Big-Endian</string>
     <string name="key_bigEndian">Use big endian at import.</string>

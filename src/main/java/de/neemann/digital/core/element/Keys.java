@@ -1013,10 +1013,19 @@ public final class Keys {
     /**
      * Selects the telnet port
      */
-    public static final Key.KeyInteger PORT =
-            new Key.KeyInteger("port", 23)
+    public static final Key.KeyInteger TELNET_PORT =
+            new Key.KeyInteger("telnetPort", 23)
                     .setMin(1)
                     .setMax((1 << 16) - 1);
+
+     /**
+      * Selects the gdb port
+      */
+     public static final Key.KeyInteger GDB_PORT =
+            new Key.KeyInteger("gdbPort", 3333)
+                    .setMin(1)
+                    .setMax((1 << 16) - 1);
+
     /**
      * Telnet escape
      */
@@ -1028,4 +1037,28 @@ public final class Keys {
      */
     public static final Key<Boolean> SKIP_HDL =
             new Key<>("skipHDL", false).setSecondary();
+
+    /**
+     * Sets the OpenOCD debug level/verbosity.
+     */
+    public static final Key.KeyInteger OPENOCD_DEBUG_LEVEL =
+            new Key.KeyInteger("openOCDDebugLevel", 0).setMin(0).setMax(3);
+
+    /**
+     * Sets the chip name that OpenOCD should expect.
+     */
+    public static final Key<String> OPENOCD_CHIP_NAME =
+            new Key<String>("openOCDChipName", "");
+
+    /**
+     * Sets the JTAG IR len that OpenOCD should expect.
+     */
+    public static final Key.KeyInteger JTAG_IR_LEN =
+            new Key.KeyInteger("jtagIrLen", 5);
+
+    /**
+     * Sets the JTAG ID that OpenOCD should expect.
+     */
+    public static final Key.KeyInteger JTAG_EXPECTED_ID =
+            new Key.KeyInteger("jtagExpectedId", 1);
 }

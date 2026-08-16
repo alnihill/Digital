@@ -1647,8 +1647,8 @@ In the file howTo.md you can find more details about translations.
     <string name="key_probeMode_BOTH">上升和下降沿计数</string>
     <string name="key_telnetEscape">Telnet 模式</string>
     <string name="key_telnetEscape_tt">如果置位，Telnet 控制命令将会被执行。另外，服务器会发送 SGA 和 ECHO 命令。如果禁用该选项，服务器工作为简单的 TCP 服务器。</string>
-    <string name="key_port">端口</string>
-    <string name="key_port_tt">服务器端口</string>
+    <string name="key_gdbPort">端口</string>
+    <string name="key_gdbPort_tt">服务器端口</string>
     <string name="key_skipHDL">导出 Verilog/VHDL 时忽略</string>
     <string name="key_skipHDL_tt">当导出 Verilog/VHDL 时，忽略内部实现，保留对电路的引用，以实现手动编写电路实现。</string>
     <string name="lib_decoration">Decoration</string>

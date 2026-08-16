@@ -2263,8 +2263,8 @@ Sin embargo, no se deben usar por encima de la línea del encabezado que contien
     <string name="key_telnetEscape_tt">Si se activa, se evalúan los comandos de control Telnet.
 		Además, el servidor envía los comandos SGA y ECHO. Si esta opción se desactiva,
 		el servidor es un simple servidor TCP.</string>
-    <string name="key_port">Puerto</string>
-    <string name="key_port_tt">Puerto que va a ser abierto por el servidor.</string>
+    <string name="key_gdbPort">Puerto</string>
+    <string name="key_gdbPort_tt">Puerto que va a ser abierto por el servidor.</string>
     <string name="key_skipHDL">Saltar la exportación en Verilog/VHDL</string>
     <string name="key_skipHDL_tt">Se salta la generación del interior del circuito en la exportación a Verilog/VHDL.
 		Se mantienen las referencias al circuito, haciendo posible anular la implementación.</string>

@@ -2362,8 +2362,8 @@ In the file howTo.md you can find more details about translations.
     <string name="key_telnetEscape_tt">Se definido, os comandos de controle Telnet serão avaliados.
         Além disso, o servidor enviará os comandos SGA e ECHO. Se essa opção for desabilitada,
         irá tornar-se um simples servidor TCP.</string>
-    <string name="key_port">Porta</string>
-    <string name="key_port_tt">Porta a ser aberta pelo servidor.</string>
+    <string name="key_gdbPort">Porta</string>
+    <string name="key_gdbPort_tt">Porta a ser aberta pelo servidor.</string>
     <string name="key_skipHDL">Dispensar a exportação em Verilog/VHDL</string>
     <string name="key_skipHDL_tt">Dispensar a geração interna exportada pelo circuito em Verilog/VHDL
         As referências ao circuito serão mantidas, tornando possível sobrepor sua implementação.</string>

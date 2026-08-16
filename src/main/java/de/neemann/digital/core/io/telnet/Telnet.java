@@ -30,7 +30,7 @@ public class Telnet extends Node implements Element {
             .addAttribute(Keys.ROTATE)
             .addAttribute(Keys.LABEL)
             .addAttribute(Keys.TELNET_ESCAPE)
-            .addAttribute(Keys.PORT);
+            .addAttribute(Keys.TELNET_PORT);
 
     private final ObservableValue dataOut;
     private final ObservableValue dataAvail;
@@ -55,7 +55,7 @@ public class Telnet extends Node implements Element {
                 .setPinDescription(DESCRIPTION);
         dataAvail = new ObservableValue("av", 1)
                 .setPinDescription(DESCRIPTION);
-        port = attributes.get(Keys.PORT);
+        port = attributes.get(Keys.TELNET_PORT);
         telnetEscape = attributes.get(Keys.TELNET_ESCAPE);
     }
 

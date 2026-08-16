@@ -2082,8 +2082,8 @@ In the file howTo.md you can find more details about translations.
     <string name="key_telnetEscape_tt">If set, the Telnet control commands are evaluated.
         In addition, the server sends the SGA and ECHO commands. If this option is disabled,
         the server is a simple TCP server.</string>
-    <string name="key_port">Port</string>
-    <string name="key_port_tt">The port to be opened by the server.</string>
+    <string name="key_gdbPort">Port</string>
+    <string name="key_gdbPort_tt">The port to be opened by the server.</string>
     <string name="key_skipHDL">Skip in Verilog/VHDL export</string>
     <string name="key_skipHDL_tt">Skips generating the internals of the circuit in Verilog/VHDL
         export. The references to the circuit are kept, making it possible to override the

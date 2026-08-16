@@ -55,7 +55,7 @@ public class FileMapper extends Node implements Element {
     private ObservableValue we;
     private ObservableValue re;
     private ObservableValue clock;
-    private final ObservableValue out;
+    private final ObservableValue out1;
     private final ObservableValue out2;
 
     private final int bytesPerWord;
@@ -108,7 +108,7 @@ public class FileMapper extends Node implements Element {
         super(true);
         int bits = attributes.get(Keys.BITS);
         bytesPerWord = Math.max(1, (bits + 7) / 8);
-        out = new ObservableValue("out", bits).setToHighZ().setPinDescription(DESCRIPTION);
+        out1 = new ObservableValue("out1", bits).setToHighZ().setPinDescription(DESCRIPTION);
         out2 = new ObservableValue("out2", bits).setToHighZ().setPinDescription(DESCRIPTION);
 
         addrCmd = 0x0100;
@@ -129,7 +129,7 @@ public class FileMapper extends Node implements Element {
 
     @Override
     public ObservableValues getOutputs() {
-        return new ObservableValues(out, out2);
+        return new ObservableValues(out1, out2);
     }
 
     private long maskToWord(long value) {
@@ -196,10 +196,10 @@ public class FileMapper extends Node implements Element {
     @Override
     public void writeOutputs() throws NodeException {
         if (readEnableVal) {
-            out.setValue(readAt(addrIn.getValue()));
+            out1.setValue(readAt(addrIn.getValue()));
             out2.setValue(readAt(addrIn2.getValue()));
         } else {
-            out.setToHighZ();
+            out1.setToHighZ();
             out2.setToHighZ();
         }
     }
