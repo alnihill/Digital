@@ -1045,10 +1045,10 @@ public final class Keys {
             new Key.KeyInteger("openOCDDebugLevel", 0).setMin(0).setMax(3);
 
     /**
-     * Sets the chip name that OpenOCD should expect.
+     * Sets the architecture that OpenOCD should expect to work with.
      */
-    public static final Key<String> OPENOCD_CHIP_NAME =
-            new Key<String>("openOCDChipName", "");
+    public static final Key<String> OPENOCD_TARGET_ARCH =
+            new Key<String>("openOCDTargetArch", "");
 
     /**
      * Sets the JTAG IR len that OpenOCD should expect.

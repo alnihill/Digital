@@ -23,6 +23,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.TimeUnit;
 
@@ -43,10 +45,18 @@ public class GdbServer extends Node implements Element, ModelStateObserverTyped 
             .addAttribute(Keys.ROTATE)
             .addAttribute(Keys.LABEL)
             .addAttribute(Keys.OPENOCD_DEBUG_LEVEL)
-            .addAttribute(Keys.OPENOCD_CHIP_NAME)
+            .addAttribute(Keys.OPENOCD_TARGET_ARCH)
             .addAttribute(Keys.JTAG_IR_LEN)
             .addAttribute(Keys.JTAG_EXPECTED_ID)
             .addAttribute(Keys.GDB_PORT);
+
+    private static final int STATE_COMPLETION_TIMEOUT_MS = 100;
+    private static final int PROCESS_SHUTDOWN_TIMEOUT_SECONDS = 1;
+    // Just an internal Tcl variable name OpenOCD uses to build tap/target
+    // names - never checked against real hardware, so any value works.
+    private static final String CHIP_NAME = "chip";
+    private static final String OPENOCD_EXECUTABLE =
+            System.getProperty("os.name", "").toLowerCase().contains("win") ? "openocd.exe" : "openocd";
 
     private final ObservableValue tckOut;
     private final ObservableValue tmsOut;
@@ -54,14 +64,19 @@ public class GdbServer extends Node implements Element, ModelStateObserverTyped 
     private ObservableValue tdoIn;
     private ObservableValue clockIn;
 
+    private final int openocdDebugLevel;
+    private final String openocdTargetArch;
+    private final int jtagIrLen;
+    private final int jtagExpectedId;
+    private final int gdbPort;
+
     private boolean lastClock;
     private boolean currentTdo;
-    private PinState activeState = null;
+    private PinState activeState;
 
-    // Latched states to hold pins steady between network packets
-    private boolean latchedTck = false;
-    private boolean latchedTms = false;
-    private boolean latchedTdi = false;
+    private boolean latchedTck;
+    private boolean latchedTms;
+    private boolean latchedTdi;
 
     private final SynchronousQueue<PinState> pendingState = new SynchronousQueue<>();
     private final SynchronousQueue<Boolean> completedState = new SynchronousQueue<>();
@@ -70,11 +85,6 @@ public class GdbServer extends Node implements Element, ModelStateObserverTyped 
     private volatile Socket activeClient;
     private Thread serverThread;
     private Process openocdProcess;
-    private int openocdDebugLevel;
-    private String openocdChipname;
-    private int jtagIrlen;
-    private int jtagExpectedId;
-    private int gdbPort;
     private int bitbangPort;
     private volatile boolean shuttingDown = false;
 
@@ -89,8 +99,8 @@ public class GdbServer extends Node implements Element, ModelStateObserverTyped 
         tmsOut = new ObservableValue("TMS", 1).setPinDescription(DESCRIPTION);
         tdiOut = new ObservableValue("TDI", 1).setPinDescription(DESCRIPTION);
         openocdDebugLevel = attributes.get(Keys.OPENOCD_DEBUG_LEVEL);
-        openocdChipname = attributes.get(Keys.OPENOCD_CHIP_NAME);
-        jtagIrlen = attributes.get(Keys.JTAG_IR_LEN);
+        openocdTargetArch = attributes.get(Keys.OPENOCD_TARGET_ARCH);
+        jtagIrLen = attributes.get(Keys.JTAG_IR_LEN);
         jtagExpectedId = attributes.get(Keys.JTAG_EXPECTED_ID);
         gdbPort = attributes.get(Keys.GDB_PORT);
     }
@@ -108,9 +118,8 @@ public class GdbServer extends Node implements Element, ModelStateObserverTyped 
                 System.err.println("GdbServer: Failed to start bitbang server: " + e.getMessage());
             }
 
-            serverThread = new Thread(this::runServer);
+            serverThread = new Thread(this::runServer, "GdbServer-Server");
             serverThread.setDaemon(true);
-            serverThread.setName("GdbServer-Server");
             serverThread.start();
 
             startOpenOCD();
@@ -119,7 +128,6 @@ public class GdbServer extends Node implements Element, ModelStateObserverTyped 
 
     @Override
     public void init(Model model) throws NodeException {
-        // Register so the framework tells us when the simulation is stopped/closed
         model.addObserver(this);
     }
 
@@ -144,26 +152,32 @@ public class GdbServer extends Node implements Element, ModelStateObserverTyped 
      */
     public void close() {
         shuttingDown = true;
+        stopOpenOCD();
+        closeNetworkResources();
 
-        if (openocdProcess != null) {
-            openocdProcess.destroy();
-            try {
-                if (!openocdProcess.waitFor(1, TimeUnit.SECONDS)) {
-                    openocdProcess.destroyForcibly();
-                    openocdProcess.waitFor(1, TimeUnit.SECONDS);
-                }
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
+        // Unblock any thread stuck waiting on the queues so it can exit cleanly
+        pendingState.offer(new PinState(false, false, false));
+        completedState.offer(true);
+    }
+
+    private void stopOpenOCD() {
+        if (openocdProcess == null)
+            return;
+
+        openocdProcess.destroy();
+        try {
+            if (!openocdProcess.waitFor(PROCESS_SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
                 openocdProcess.destroyForcibly();
+                openocdProcess.waitFor(PROCESS_SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS);
             }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            openocdProcess.destroyForcibly();
         }
+    }
 
-        if (activeClient != null) {
-            try {
-                activeClient.close();
-            } catch (IOException ignored) {
-            }
-        }
+    private void closeNetworkResources() {
+        closeQuietly(activeClient);
 
         if (serverSocket != null) {
             try {
@@ -172,13 +186,8 @@ public class GdbServer extends Node implements Element, ModelStateObserverTyped 
             }
         }
 
-        if (serverThread != null) {
+        if (serverThread != null)
             serverThread.interrupt();
-        }
-
-        // Unblock any thread stuck waiting on the queues so it can exit cleanly
-        pendingState.offer(new PinState(false, false, false));
-        completedState.offer(true);
     }
 
     @Override
@@ -186,33 +195,39 @@ public class GdbServer extends Node implements Element, ModelStateObserverTyped 
         boolean clock = clockIn.getBool();
         currentTdo = tdoIn.getBool(); // continually track TDO for immediate 'R' responses
 
-        if (!clock && lastClock) { // Falling edge processing
-            if (activeState != null) {
-                try {
-                    // Use timeout to prevent dropping tokens if threads desync
-                    if (!completedState.offer(true, 100, TimeUnit.MILLISECONDS)) {
-                        System.err.println("GdbServer: server thread not consuming completed states");
-                    }
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
-                activeState = null;
-            }
-            activeState = pendingState.poll();
+        if (!clock && lastClock) // falling edge
+            advanceToNextPendingState();
 
-            // Latch the requested pins so they hold steady between OpenOCD commands
-            if (activeState != null) {
-                latchedTck = activeState.tck;
-                latchedTms = activeState.tms;
-                latchedTdi = activeState.tdi;
-            }
-        }
         lastClock = clock;
+    }
+
+    private void advanceToNextPendingState() {
+        if (activeState != null) {
+            signalStateCompleted();
+            activeState = null;
+        }
+
+        activeState = pendingState.poll();
+        if (activeState != null) {
+            latchedTck = activeState.tck;
+            latchedTms = activeState.tms;
+            latchedTdi = activeState.tdi;
+        }
+    }
+
+    private void signalStateCompleted() {
+        try {
+            // Use timeout to prevent dropping tokens if threads desync
+            if (!completedState.offer(true, STATE_COMPLETION_TIMEOUT_MS, TimeUnit.MILLISECONDS))
+                System.err.println("GdbServer: server thread not consuming completed states");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     @Override
     public void writeOutputs() throws NodeException {
-        // Output latched states. NEVER default to 0, or you destroy the bitbang waveform!
+        // Output latched states.
         tckOut.setValue(latchedTck ? 1 : 0);
         tmsOut.setValue(latchedTms ? 1 : 0);
         tdiOut.setValue(latchedTdi ? 1 : 0);
@@ -220,86 +235,38 @@ public class GdbServer extends Node implements Element, ModelStateObserverTyped 
 
     private void startOpenOCD() {
         try {
-            ProcessBuilder pb = new ProcessBuilder(
-                    "openocd",
-                    "-c", "adapter driver remote_bitbang",
-                    "-c", "remote_bitbang port " + bitbangPort,
-                    "-c", "remote_bitbang host 127.0.0.1",
-                    "-c", "adapter speed 10000",
-                    "-c", "set _CHIPNAME " + openocdChipname,
-                    "-c", "jtag newtap $_CHIPNAME cpu -irlen " + jtagIrlen + " -expected-id " + jtagExpectedId,
-                    "-c", "set _TARGETNAME $_CHIPNAME.cpu",
-                    "-c", "target create $_TARGETNAME riscv -chain-position $_TARGETNAME",
-                    "-c", "gdb_port " + gdbPort,
-                    "-c", "init",
-                    "-d" + openocdDebugLevel
-            );
-
-            // Redirects OpenOCD's stdout/stderr to your Java console
+            ProcessBuilder pb = new ProcessBuilder(buildOpenOcdCommand());
             pb.inheritIO();
 
             openocdProcess = pb.start();
-            System.out.println("GdbServer: Launched OpenOCD child process with inline RISC-V config.");
+            System.out.println("GdbServer: Launched OpenOCD child process with inline JTAG config.");
         } catch (IOException e) {
             System.err.println("GdbServer: Failed to start OpenOCD: " + e.getMessage());
         }
     }
 
+    private List<String> buildOpenOcdCommand() {
+        return Arrays.asList(
+                OPENOCD_EXECUTABLE,
+                "-c", "adapter driver remote_bitbang",
+                "-c", "remote_bitbang port " + bitbangPort,
+                "-c", "remote_bitbang host 127.0.0.1",
+                "-c", "adapter speed 10000",
+                "-c", "set _CHIPNAME " + CHIP_NAME,
+                "-c", "jtag newtap $_CHIPNAME cpu -irlen " + jtagIrLen + " -expected-id " + jtagExpectedId,
+                "-c", "set _TARGETNAME $_CHIPNAME.cpu",
+                "-c", "target create $_TARGETNAME " + openocdTargetArch + " -chain-position $_TARGETNAME",
+                "-c", "gdb_port " + gdbPort,
+                "-c", "init",
+                "-d" + openocdDebugLevel
+        );
+    }
+
     private void runServer() {
         try {
             while (!Thread.currentThread().isInterrupted()) {
-                try {
-                    activeClient = serverSocket.accept();
-                    System.out.println("GdbServer: OpenOCD connected.");
-
-                    InputStream in = activeClient.getInputStream();
-                    OutputStream out = activeClient.getOutputStream();
-
-                    int c;
-                    while ((c = in.read()) != -1) {
-                        char cmd = (char) c;
-
-                        switch (cmd) {
-                            case 'B': case 'b': case 'r':
-                                break;
-                            case '0': case '1': case '2': case '3':
-                            case '4': case '5': case '6': case '7':
-                                int val = cmd - '0';
-                                boolean tdi = (val & 1) != 0;
-                                boolean tms = ((val >> 1) & 1) != 0;
-                                boolean tck = ((val >> 2) & 1) != 0;
-
-                                // Queue state and block until schematic ticks it
-                                pendingState.put(new PinState(tck, tms, tdi));
-                                completedState.take();
-                                break;
-                            case 'R':
-                                // Read TDO asynchronously from last known state
-                                out.write(currentTdo ? '1' : '0');
-                                out.flush();
-                                break;
-                            case 'Q':
-                                System.out.println("GdbServer: Quit request.");
-                                return;
-                        }
-                    }
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
+                if (!acceptAndServeOneClient())
                     break;
-                } catch (Exception e) {
-                    if (shuttingDown || (serverSocket != null && serverSocket.isClosed())) {
-                        // Expected: we closed the socket ourselves during shutdown
-                        break;
-                    }
-                    System.err.println("GdbServer: Client disconnected or error.");
-                } finally {
-                    if (activeClient != null) {
-                        try {
-                            activeClient.close();
-                        } catch (IOException ignored) {
-                        }
-                    }
-                }
             }
         } catch (Exception e) {
             if (!shuttingDown)
@@ -309,10 +276,79 @@ public class GdbServer extends Node implements Element, ModelStateObserverTyped 
         }
     }
 
+    private boolean acceptAndServeOneClient() {
+        try {
+            activeClient = serverSocket.accept();
+            System.out.println("GdbServer: OpenOCD connected.");
+            return serveClient(activeClient);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (Exception e) {
+            if (shuttingDown || (serverSocket != null && serverSocket.isClosed())) {
+                // Expected: we closed the socket ourselves during shutdown
+                return false;
+            }
+            System.err.println("GdbServer: Client disconnected or error.");
+            return true;
+        } finally {
+            closeQuietly(activeClient);
+        }
+    }
+
+    private boolean serveClient(Socket client) throws IOException, InterruptedException {
+        InputStream in = client.getInputStream();
+        OutputStream out = client.getOutputStream();
+
+        int c;
+        while ((c = in.read()) != -1) {
+            if (!handleCommand((char) c, out))
+                return false;
+        }
+        return true;
+    }
+
+    private boolean handleCommand(char cmd, OutputStream out) throws IOException, InterruptedException {
+        switch (cmd) {
+            case 'B': case 'b': case 'r':
+                break;
+            case '0': case '1': case '2': case '3':
+            case '4': case '5': case '6': case '7':
+                int val = cmd - '0';
+                boolean tdi = (val & 1) != 0;
+                boolean tms = ((val >> 1) & 1) != 0;
+                boolean tck = ((val >> 2) & 1) != 0;
+
+                // Queue state and block until schematic ticks it
+                pendingState.put(new PinState(tck, tms, tdi));
+                completedState.take();
+                break;
+            case 'R':
+                // Read TDO asynchronously from last known state
+                out.write(currentTdo ? '1' : '0');
+                out.flush();
+                break;
+            case 'Q':
+                System.out.println("GdbServer: Quit request.");
+                return false;
+        }
+        return true;
+    }
+
+    private static void closeQuietly(Socket socket) {
+        if (socket == null)
+            return;
+        try {
+            socket.close();
+        } catch (IOException ignored) {
+        }
+    }
+
     private static final class PinState {
         final boolean tck;
         final boolean tms;
         final boolean tdi;
+
         PinState(boolean tck, boolean tms, boolean tdi) {
             this.tck = tck;
             this.tms = tms;

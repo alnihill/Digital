@@ -2162,8 +2162,8 @@
     <string name="key_openOCDDebugLevel">[todo]</string>
     <string name="key_openOCDDebugLevel_tt">[todo]</string>
 
-    <string name="key_openOCDChipName">[todo]</string>
-    <string name="key_openOCDChipName_tt">[todo]</string>
+    <string name="key_openOCDTargetArch">[todo]</string>
+    <string name="key_openOCDTargetArch_tt">[todo]</string>
 
     <string name="key_jtagIrLen">[todo]</string>
     <string name="key_jtagIrLen_tt">[todo]</string>

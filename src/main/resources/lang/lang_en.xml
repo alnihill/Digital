@@ -1736,8 +1736,8 @@
     <string name="key_openOCDDebugLevel">Debug Level</string>
     <string name="key_openOCDDebugLevel_tt">The debug level/verbosity for the OpenOCD server.</string>
 
-    <string name="key_openOCDChipName">Chip Name</string>
-    <string name="key_openOCDChipName_tt">The chip name that OpenOCD should expect to interact with.</string>
+    <string name="key_openOCDTargetArch">Target Arch</string>
+    <string name="key_openOCDTargetArch_tt">The architecture that OpenOCD should expect to interact with.</string>
 
     <string name="key_jtagIrLen">IR Len</string>
     <string name="key_jtagIrLen_tt">The JTAG IR len that OpenOCD should expect to interact with.</string>
