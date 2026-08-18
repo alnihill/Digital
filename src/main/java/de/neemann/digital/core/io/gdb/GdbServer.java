@@ -17,6 +17,7 @@ import de.neemann.digital.core.element.Element;
 import de.neemann.digital.core.element.ElementAttributes;
 import de.neemann.digital.core.element.ElementTypeDescription;
 import de.neemann.digital.core.element.Keys;
+import de.neemann.digital.core.extern.ApplicationOpenOCD;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -53,9 +54,6 @@ public class GdbServer extends Node implements Element, ModelStateObserverTyped 
     private static final int STATE_COMPLETION_TIMEOUT_MS = 100;
     private static final int PROCESS_SHUTDOWN_TIMEOUT_SECONDS = 1;
     private static final String CHIP_NAME = "chip"; // Internal OpenOCD name, doesn't matter what it is
-    private static final String OPENOCD_EXECUTABLE =
-            System.getProperty("os.name", "").toLowerCase().contains("win") ? "openocd.exe" : "openocd";
-
     private final ObservableValue tckOut;
     private final ObservableValue tmsOut;
     private final ObservableValue tdiOut;
@@ -233,10 +231,7 @@ public class GdbServer extends Node implements Element, ModelStateObserverTyped 
 
     private void startOpenOCD() {
         try {
-            ProcessBuilder pb = new ProcessBuilder(buildOpenOcdCommand());
-            pb.inheritIO();
-
-            openocdProcess = pb.start();
+            openocdProcess = new ApplicationOpenOCD().start(buildOpenOcdCommand());
             System.out.println("GdbServer: Launched OpenOCD child process with inline JTAG config.");
         } catch (IOException e) {
             System.err.println("GdbServer: Failed to start OpenOCD: " + e.getMessage());
@@ -245,7 +240,6 @@ public class GdbServer extends Node implements Element, ModelStateObserverTyped 
 
     private List<String> buildOpenOcdCommand() {
         return Arrays.asList(
-                OPENOCD_EXECUTABLE,
                 "-c", "adapter driver remote_bitbang",
                 "-c", "remote_bitbang port " + bitbangPort,
                 "-c", "remote_bitbang host 127.0.0.1",
