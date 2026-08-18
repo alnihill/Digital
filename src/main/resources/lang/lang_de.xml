@@ -371,6 +371,17 @@
     <string name="elem_GdbServer_pin_TDO">[todo]</string>
     <string name="elem_GdbServer_pin_C">[todo]</string>
 
+    <string name="elem_GdbServerVpi">[todo]</string>
+    <string name="elem_GdbServerVpi_tt">[todo]</string>
+    <string name="elem_GdbServerVpi_pin_REQ">[todo]</string>
+    <string name="elem_GdbServerVpi_pin_CMD">[todo]</string>
+    <string name="elem_GdbServerVpi_pin_NBITS">[todo]</string>
+    <string name="elem_GdbServerVpi_pin_TMS">[todo]</string>
+    <string name="elem_GdbServerVpi_pin_TDI">[todo]</string>
+    <string name="elem_GdbServerVpi_pin_TDO">[todo]</string>
+    <string name="elem_GdbServerVpi_pin_ACK">[todo]</string>
+    <string name="elem_GdbServerVpi_pin_C">[todo]</string>
+
     <string name="elem_Telnet">Telnet</string>
     <string name="elem_Telnet_tt">Erlaubt eine Telnet-Verbindung zur Schaltung.
         Es können per Telnet Zeichen empfangen und gesendet werden.</string>
@@ -2170,6 +2181,9 @@
 
     <string name="key_jtagExpectedId">[todo]</string>
     <string name="key_jtagExpectedId_tt">[todo]</string>
+
+    <string name="key_jtagVpiWordWidth">[todo]</string>
+    <string name="key_jtagVpiWordWidth_tt">[todo]</string>
 
     <string name="msg_bigEndian">Big-Endian</string>
     <string name="key_bigEndian">Beim Import BigEndian verwenden.</string>

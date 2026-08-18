@@ -52,9 +52,7 @@ public class GdbServer extends Node implements Element, ModelStateObserverTyped 
 
     private static final int STATE_COMPLETION_TIMEOUT_MS = 100;
     private static final int PROCESS_SHUTDOWN_TIMEOUT_SECONDS = 1;
-    // Just an internal Tcl variable name OpenOCD uses to build tap/target
-    // names - never checked against real hardware, so any value works.
-    private static final String CHIP_NAME = "chip";
+    private static final String CHIP_NAME = "chip"; // Internal OpenOCD name, doesn't matter what it is
     private static final String OPENOCD_EXECUTABLE =
             System.getProperty("os.name", "").toLowerCase().contains("win") ? "openocd.exe" : "openocd";
 
@@ -279,6 +277,7 @@ public class GdbServer extends Node implements Element, ModelStateObserverTyped 
     private boolean acceptAndServeOneClient() {
         try {
             activeClient = serverSocket.accept();
+            activeClient.setTcpNoDelay(true);
             System.out.println("GdbServer: OpenOCD connected.");
             return serveClient(activeClient);
         } catch (InterruptedException e) {

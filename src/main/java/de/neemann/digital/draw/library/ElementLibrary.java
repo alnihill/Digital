@@ -16,7 +16,7 @@ import de.neemann.digital.core.extern.ExternalFile;
 import de.neemann.digital.core.flipflops.*;
 import de.neemann.digital.core.io.*;
 import de.neemann.digital.core.io.telnet.Telnet;
-import de.neemann.digital.core.io.gdb.GdbServer;
+import de.neemann.digital.core.io.gdb.*;
 import de.neemann.digital.core.memory.*;
 import de.neemann.digital.core.pld.DiodeBackward;
 import de.neemann.digital.core.pld.DiodeForward;
@@ -156,6 +156,7 @@ public class ElementLibrary implements Iterable<ElementLibrary.ElementContainer>
                                 .add(Terminal.DESCRIPTION)
                                 .add(InteractiveTerminal.DESCRIPTION)
                                 .add(GdbServer.DESCRIPTION)
+                                .add(GdbServerVpi.DESCRIPTION)
                                 .add(Telnet.DESCRIPTION)
                                 .add(VGA.DESCRIPTION)
                                 .add(MIDI.DESCRIPTION)

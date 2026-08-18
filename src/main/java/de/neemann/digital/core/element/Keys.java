@@ -1061,4 +1061,10 @@ public final class Keys {
      */
     public static final Key.KeyInteger JTAG_EXPECTED_ID =
             new Key.KeyInteger("jtagExpectedId", 1);
+
+    /**
+     * Sets the JTAG ID that OpenOCD should expect.
+     */
+    public static final Key.KeyInteger JTAG_VPI_WORD_WIDTH =
+            new Key.KeyInteger("jtagVpiWordWidth", 32);
 }

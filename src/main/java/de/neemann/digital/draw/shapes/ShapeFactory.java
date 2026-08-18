@@ -14,6 +14,7 @@ import de.neemann.digital.core.element.PinDescriptions;
 import de.neemann.digital.core.extern.External;
 import de.neemann.digital.core.extern.ExternalFile;
 import de.neemann.digital.core.io.*;
+import de.neemann.digital.core.io.gdb.*;
 import de.neemann.digital.core.memory.*;
 import de.neemann.digital.core.pld.*;
 import de.neemann.digital.core.switching.*;
@@ -175,6 +176,24 @@ public final class ShapeFactory {
         // disables string formatting for external components, see #272
         map.put(External.DESCRIPTION.getName(), new ExternCreator(External.DESCRIPTION));
         map.put(ExternalFile.DESCRIPTION.getName(), new ExternCreator(ExternalFile.DESCRIPTION));
+
+        map.put(GdbServer.DESCRIPTION.getName(),
+                (attributes, inputs, outputs) -> new GenericShape(
+                        GdbServer.DESCRIPTION.getShortName(),
+                        inputs,
+                        outputs,
+                        attributes.getLabel(),
+                        true,
+                        5));
+
+        map.put(GdbServerVpi.DESCRIPTION.getName(),
+                (attributes, inputs, outputs) -> new GenericShape(
+                        GdbServerVpi.DESCRIPTION.getShortName(),
+                        inputs,
+                        outputs,
+                        attributes.getLabel(),
+                        true,
+                        5));
 
         final JarComponentManager jcm = library.getJarComponentManager();
         if (jcm != null)

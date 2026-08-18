@@ -318,6 +318,19 @@
     <string name="elem_GdbServer_pin_TDO">JTAG test data output. Serial data shifted out of the target on the falling clock edge.</string>
     <string name="elem_GdbServer_pin_C">Clock input</string>
 
+    <string name="elem_GdbServerVpi">GDB Server, VPI</string>
+    <string name="elem_GdbServerVpi_tt">Exposes a GDB remote serial protocol server, allowing an external debugger to
+        connect to the simulation via JTAG. The four JTAG signals (TCK, TMS, TDI, TDO) must be
+        wired to the corresponding pins of the target component, e.g. a CPU core.</string>
+    <string name="elem_GdbServerVpi_pin_REQ">JTAG test clock. Clocks the JTAG state machine on every rising edge.</string>
+    <string name="elem_GdbServerVpi_pin_CMD">JTAG test mode select. Controls the transitions of the JTAG state machine.</string>
+    <string name="elem_GdbServerVpi_pin_NBITS">JTAG test data input. Serial data shifted into the target on the rising clock edge.</string>
+    <string name="elem_GdbServerVpi_pin_TMS">JTAG test data output. Serial data shifted out of the target on the falling clock edge.</string>
+    <string name="elem_GdbServerVpi_pin_TDI">Clock input</string>
+    <string name="elem_GdbServerVpi_pin_TDO">Clock input</string>
+    <string name="elem_GdbServerVpi_pin_ACK">Clock input</string>
+    <string name="elem_GdbServerVpi_pin_C">Clock input</string>
+
     <string name="elem_Telnet">Telnet</string>
     <string name="elem_Telnet_tt">Allows a Telnet connection to the circuit.
         It is possible to receive and send characters via Telnet.</string>
@@ -1744,6 +1757,9 @@
 
     <string name="key_jtagExpectedId">Expected ID</string>
     <string name="key_jtagExpectedId_tt">The JTAG ID that OpenOCD should expect. Not particularly important.</string>
+
+    <string name="key_jtagVpiWordWidth">Word Width</string>
+    <string name="key_jtagVpiWordWidth_tt">The width of the data pins.</string>
 
     <string name="msg_bigEndian">Big-Endian</string>
     <string name="key_bigEndian">Use big endian at import.</string>
