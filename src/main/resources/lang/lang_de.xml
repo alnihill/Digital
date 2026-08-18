@@ -2153,8 +2153,8 @@
         Zusätzlich werden vom Server die Kommandos SGA und ECHO gesendet.
         Wird diese Option deaktiviert, handelt es sich um einen einfachen TCP-Server.
     </string>
-    <string name="key_telnetPort">Port</string>
-    <string name="key_telnetPort_tt">Der vom Server zu öffnende Port.</string>
+    <string name="key_port">Port</string>
+    <string name="key_port_tt">Der vom Server zu öffnende Port.</string>
 
     <string name="key_openRemotePort">Remote-Verbindung zulassen</string>
     <string name="key_openRemotePort_tt">Wenn gesetzt, wird ein TCP/IP Port geöffnet, über welchen

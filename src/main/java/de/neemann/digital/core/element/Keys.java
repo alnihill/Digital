@@ -1020,7 +1020,7 @@ public final class Keys {
      * Selects the telnet port
      */
     public static final Key.KeyInteger TELNET_PORT =
-            new Key.KeyInteger("telnetPort", 23)
+            new Key.KeyInteger("port", 23)
                     .setMin(1)
                     .setMax((1 << 16) - 1);
 

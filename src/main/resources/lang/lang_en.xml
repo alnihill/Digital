@@ -1731,8 +1731,8 @@
     <string name="key_telnetEscape_tt">If set, the Telnet control commands are evaluated.
         In addition, the server sends the SGA and ECHO commands. If this option is disabled,
         the server is a simple TCP server.</string>
-    <string name="key_telnetPort">Port</string>
-    <string name="key_telnetPort_tt">The port to be opened by the server.</string>
+    <string name="key_port">Port</string>
+    <string name="key_port_tt">The port to be opened by the server.</string>
 
     <string name="key_openRemotePort">Allow remote connection</string>
     <string name="key_openRemotePort_tt">If set, a TCP/IP port is opened, through which the control of the
