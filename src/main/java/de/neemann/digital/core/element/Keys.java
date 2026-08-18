@@ -851,6 +851,12 @@ public final class Keys {
             = new Key.KeyFile("iverilogPath", new File("iverilog")).setSecondary();
 
     /**
+     * Path to the OpenOCD executable
+     */
+    public static final Key<File> SETTINGS_OPENOCD_PATH
+            = new Key.KeyFile("openOCDPath", new File("openocd")).setSecondary();
+
+    /**
      * Shape used to represent a visual element
      */
     public static final Key<CustomShapeDescription> CUSTOM_SHAPE

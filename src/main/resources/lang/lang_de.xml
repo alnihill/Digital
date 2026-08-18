@@ -1960,6 +1960,8 @@
         wenn Sie iverilog
         verwenden möchten, um mit Verilog definierte Komponenten zu simulieren.
     </string>
+    <string name="key_openOCDPath">OpenOCD</string>
+    <string name="key_openOCDPath_tt">[todo]</string>
     <string name="key_maxValue">Maximalwert</string>
     <string name="key_maxValue_tt">Wird hier eine Null eingetragen, wird der maximal mögliche Wert
         verwendet (Alle Bits

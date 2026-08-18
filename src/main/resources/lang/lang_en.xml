@@ -1569,6 +1569,8 @@
         iverilog to simulate
         components defined with Verilog.
     </string>
+    <string name="key_openOCDPath">OpenOCD</string>
+    <string name="key_openOCDPath_tt">Path to the OpenOCD executable. Only necessary if you want to use GDB server components.</string>
     <string name="key_maxValue">Maximum Value</string>
     <string name="key_maxValue_tt">If a zero is entered, the maximum possible value is used (all bits are one).</string>
 
