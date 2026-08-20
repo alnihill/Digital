@@ -90,6 +90,8 @@ public class FileMapper extends Node implements Element {
         private byte[] data = new byte[0];
         private int status = 0; // 0=Idle, 1=Success, 2=Not Found, 3=Error
         private boolean writable = false;
+        private boolean isRam = false;
+        private String path = "";
     }
 
     /**
@@ -119,8 +121,8 @@ public class FileMapper extends Node implements Element {
 
     @Override
     public void setInputs(ObservableValues inputs) throws NodeException {
-        addrIn = inputs.get(0).checkBits(32, this);
-        addrIn2 = inputs.get(1).checkBits(32, this);
+        addrIn = inputs.get(0).addObserverToValue(this).checkBits(32, this);
+        addrIn2 = inputs.get(1).addObserverToValue(this).checkBits(32, this);
         dataIn = inputs.get(2).checkBits(32, this);
         we = inputs.get(3).addObserverToValue(this).checkBits(1, this);
         re = inputs.get(4).addObserverToValue(this).checkBits(1, this);
@@ -186,6 +188,9 @@ public class FileMapper extends Node implements Element {
                 FileSlot slot = slotFor(currentHandle);
                 int byteOffset = (int) (rawAddr - DATA_WINDOW);
                 if (slot.writable) {
+                    if (byteOffset + bytesPerWord > slot.data.length) {
+                        slot.data = Arrays.copyOf(slot.data, byteOffset + bytesPerWord);
+                    }
                     writeWord(slot.data, byteOffset, data);
                 }
             }
@@ -221,31 +226,82 @@ public class FileMapper extends Node implements Element {
         return 0;
     }
 
-    private File getResolvedFile() {
+    private String getPathString() {
         int len = 0;
         while (len < pathBuffer.length && pathBuffer[len] != 0) {
             len++;
         }
-        String pathString = new String(pathBuffer, 0, len, StandardCharsets.ISO_8859_1);
-        return libraryRoot.toPath().resolve(pathString).toFile();
+        return new String(pathBuffer, 0, len, StandardCharsets.ISO_8859_1).trim();
+    }
+
+    private File getResolvedFile(String pathString) {
+        if (libraryRoot != null) {
+            return libraryRoot.toPath().resolve(pathString).toFile();
+        } else {
+            return new File(pathString);
+        }
     }
 
     private void executeCommand(int cmd) {
         FileSlot slot = slotFor(currentHandle);
+        String path = getPathString();
+
         switch (cmd) {
             case CMD_OPEN_READ:
-                loadFromDisk(slot, false, false);
+                if (path.isEmpty()) {
+                    slot.data = new byte[0];
+                    slot.writable = false;
+                    slot.isRam = true;
+                    slot.path = "";
+                    slot.status = 1; // Success
+                } else {
+                    slot.path = path;
+                    slot.isRam = false;
+                    loadFromDisk(slot, path, false, false);
+                }
                 break;
             case CMD_OPEN_WRITE:
-                slot.data = new byte[0];
-                slot.writable = true;
-                slot.status = 1; // Success
+                if (path.isEmpty()) {
+                    slot.data = new byte[0];
+                    slot.writable = true;
+                    slot.isRam = true;
+                    slot.path = "";
+                    slot.status = 1; // Success
+                } else {
+                    slot.data = new byte[0];
+                    slot.writable = true;
+                    slot.isRam = false;
+                    slot.path = path;
+                    slot.status = 1; // Success
+                }
                 break;
             case CMD_OPEN_RW:
-                loadFromDisk(slot, true, true);
+                if (path.isEmpty()) {
+                    slot.data = new byte[0];
+                    slot.writable = true;
+                    slot.isRam = true;
+                    slot.path = "";
+                    slot.status = 1; // Success
+                } else {
+                    slot.path = path;
+                    slot.isRam = false;
+                    loadFromDisk(slot, path, true, true);
+                }
                 break;
             case CMD_SAVE:
-                saveToDisk(slot);
+                if (!slot.writable) {
+                    slot.status = 3; // Error - not writable
+                } else if (!path.isEmpty()) {
+                    slot.path = path;
+                    slot.isRam = false;
+                    saveToDisk(slot, slot.path);
+                } else if (!slot.path.isEmpty()) {
+                    saveToDisk(slot, slot.path);
+                } else if (slot.isRam || slot.path.isEmpty()) {
+                    slot.status = 1; // Success (no-op for RAM)
+                } else {
+                    slot.status = 3;
+                }
                 break;
             default:
                 slot.status = 3; // Unknown Command Error
@@ -253,9 +309,9 @@ public class FileMapper extends Node implements Element {
         }
     }
 
-    private void loadFromDisk(FileSlot slot, boolean writable, boolean createIfMissing) {
+    private void loadFromDisk(FileSlot slot, String pathString, boolean writable, boolean createIfMissing) {
         try {
-            File f = getResolvedFile();
+            File f = getResolvedFile(pathString);
             if (f.exists() && f.isFile()) {
                 slot.data = Files.readAllBytes(f.toPath());
                 slot.writable = writable;
@@ -277,13 +333,13 @@ public class FileMapper extends Node implements Element {
         }
     }
 
-    private void saveToDisk(FileSlot slot) {
+    private void saveToDisk(FileSlot slot, String pathString) {
         if (!slot.writable) {
             slot.status = 3; // Error - handle wasn't opened for writing
             return;
         }
         try {
-            File f = getResolvedFile();
+            File f = getResolvedFile(pathString);
             Files.write(f.toPath(), slot.data);
             slot.status = 1; // Success
         } catch (IOException e) {
