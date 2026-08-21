@@ -279,6 +279,22 @@ public final class Keys {
             = new Key.KeyBits("Selector Bits", 1).setMax(8);
 
     /**
+     * the address decoder rules
+     */
+    public static final Key.LongString ADDRESS_DECODER_RULES
+            = new Key.LongString("addressDecoderRules", "0x0000..0x0fff:rom\n0x1000..0x1fff:ram\n*:io")
+            .setRows(10)
+            .setColumns(30)
+            .setLineNumbers(true);
+
+    /**
+     * the width of the address decoder
+     */
+    public static final Key.KeyInteger ADDR_DEC_WIDTH
+            = new Key.KeyInteger("addrDecWidth", 5)
+            .setMin(1);
+
+    /**
      * number of address bits of memory
      */
     public static final Key<Integer> ADDR_BITS

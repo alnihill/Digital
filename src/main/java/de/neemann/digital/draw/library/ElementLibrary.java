@@ -178,6 +178,8 @@ public class ElementLibrary implements Iterable<ElementLibrary.ElementContainer>
                         .add(Multiplexer.DESCRIPTION)
                         .add(Demultiplexer.DESCRIPTION)
                         .add(Decoder.DESCRIPTION)
+                        .add(AddressDecoder.DESCRIPTION)
+                        .add(OneHotMultiplexer.DESCRIPTION)
                         .add(BitSelector.DESCRIPTION)
                         .add(PriorityEncoder.DESCRIPTION))
                 .add(new LibraryNode(Lang.get("lib_flipFlops"))

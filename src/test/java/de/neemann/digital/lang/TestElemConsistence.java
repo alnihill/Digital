@@ -68,6 +68,8 @@ public class TestElemConsistence extends TestCase {
         return !(e instanceof FanIn
                 || e instanceof Demultiplexer
                 || e instanceof Decoder
+                || e instanceof AddressDecoder
+                || e instanceof OneHotMultiplexer
                 || e instanceof PriorityEncoder
                 || e instanceof Splitter
                 || e instanceof BusSplitter

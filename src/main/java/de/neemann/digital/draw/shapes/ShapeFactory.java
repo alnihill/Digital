@@ -143,6 +143,26 @@ public final class ShapeFactory {
         map.put(Multiplexer.DESCRIPTION.getName(), MuxerShape::new);
         map.put(Demultiplexer.DESCRIPTION.getName(), DemuxerShape::new);
         map.put(Decoder.DESCRIPTION.getName(), DemuxerShape::new);
+        map.put(AddressDecoder.DESCRIPTION.getName(),
+                (attributes, inputs, outputs) -> new GenericShape(
+                        AddressDecoder.DESCRIPTION.getShortName(),
+                        inputs,
+                        outputs,
+                        attributes.getLabel(),
+                        true,
+                        attributes.contains(Keys.ADDR_DEC_WIDTH)
+                                ? attributes.get(Keys.ADDR_DEC_WIDTH)
+                                : (attributes.contains(Keys.WIDTH) ? attributes.get(Keys.WIDTH) : 5))
+                        .setInverterConfig(attributes.get(Keys.INVERTER_CONFIG)));
+        map.put(OneHotMultiplexer.DESCRIPTION.getName(),
+                (attributes, inputs, outputs) -> new GenericShape(
+                        OneHotMultiplexer.DESCRIPTION.getShortName(),
+                        inputs,
+                        outputs,
+                        attributes.getLabel(),
+                        true,
+                        4)
+                        .setInverterConfig(attributes.get(Keys.INVERTER_CONFIG)));
         map.put(BitSelector.DESCRIPTION.getName(), BitSelShape::new);
         map.put(PriorityEncoder.DESCRIPTION.getName(),
                 (attributes, inputs, outputs) -> new GenericShape(

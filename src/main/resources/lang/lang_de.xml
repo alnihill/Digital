@@ -606,6 +606,16 @@
     <string name="elem_Decoder_pin_sel">Mit dieser Leitung wird der zu aktivierende Ausgang
         ausgewählt.
         Sein Wert gibt den auf 1 zu schaltenden Ausgang an.</string>
+    <string name="elem_AddressDecoder">[todo]</string>
+    <string name="elem_AddressDecoder_tt">[todo]</string>
+    <string name="elem_AddressDecoder_pin_addr">[todo]</string>
+    <string name="elem_AddressDecoder_output">[todo] {0}</string>
+    <string name="elem_OneHotMultiplexer">[todo]</string>
+    <string name="elem_OneHotMultiplexer_tt">[todo]</string>
+    <string name="elem_OneHotMultiplexer_pin_sel">[todo] {0}</string>
+    <string name="elem_OneHotMultiplexer_input">[todo] {0}</string>
+    <string name="elem_OneHotMultiplexer_output">[todo]</string>
+    <string name="elem_OneHotMultiplexer_pin_out">[todo]</string>
     <string name="elem_BitSelector">Bitwähler</string>
     <string name="elem_BitSelector_tt">Wählt aus einem Datenbus ein einzelnes Bit aus.</string>
     <string name="elem_BitSelector_pin_in">Der Eingangsbus</string>
@@ -1692,6 +1702,10 @@
     <string name="key_SelectorBits">Anzahl der Auswahlbits</string><!-- Multiplexer, Demultiplexer,
     Decoder -->
     <string name="key_SelectorBits_tt">Anzahl der Bits, die in der Auswahlleitung vorhanden sind.</string>
+    <string name="key_addressDecoderRules">[todo]</string>
+    <string name="key_addressDecoderRules_tt">[todo]</string>
+    <string name="key_addrDecWidth">[todo]</string>
+    <string name="key_addrDecWidth_tt">[todo]</string>
     <string name="key_Signed">Operation mit Vorzeichen</string><!-- Comparator, Div -->
     <string name="key_Signed_tt">Wenn gesetzt, findet die Operation vorzeichenrichtig (2-er
         Komplement) statt.</string>
