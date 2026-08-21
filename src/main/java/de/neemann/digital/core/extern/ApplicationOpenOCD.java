@@ -32,4 +32,32 @@ public class ApplicationOpenOCD {
 
         return new ProcessBuilder(command).inheritIO().start();
     }
+
+    /**
+     * Appends custom OpenOCD commands to a command argument list as individual "-c" arguments.
+     *
+     * @param commandList    the list of command arguments to append to
+     * @param customCommands the string containing one or more custom commands separated by newlines
+     */
+    public static void appendCustomCommands(List<String> commandList, String customCommands) {
+        if (customCommands == null || customCommands.trim().isEmpty()) {
+            return;
+        }
+        for (String line : customCommands.split("\\r?\\n")) {
+            String trimmed = line.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            if (trimmed.startsWith("-c ") || trimmed.startsWith("-c\t")) {
+                trimmed = trimmed.substring(3).trim();
+            }
+            if (trimmed.startsWith("\"") && trimmed.endsWith("\"") && trimmed.length() >= 2) {
+                trimmed = trimmed.substring(1, trimmed.length() - 1);
+            }
+            if (!trimmed.isEmpty()) {
+                commandList.add("-c");
+                commandList.add(trimmed);
+            }
+        }
+    }
 }

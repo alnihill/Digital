@@ -1765,14 +1765,8 @@
     <string name="key_openOCDDebugLevel">Debug Level</string>
     <string name="key_openOCDDebugLevel_tt">The debug level/verbosity for the OpenOCD server.</string>
 
-    <string name="key_openOCDTargetArch">Target Arch</string>
-    <string name="key_openOCDTargetArch_tt">The architecture that OpenOCD should expect to interact with.</string>
-
-    <string name="key_jtagIrLen">IR Len</string>
-    <string name="key_jtagIrLen_tt">The JTAG IR len that OpenOCD should expect to interact with.</string>
-
-    <string name="key_jtagExpectedId">Expected ID</string>
-    <string name="key_jtagExpectedId_tt">The JTAG ID that OpenOCD should expect. Not particularly important.</string>
+    <string name="key_openOCDCustomCommands">Custom Commands</string>
+    <string name="key_openOCDCustomCommands_tt">Additional custom commands to pass to OpenOCD via -c arguments (one command per line).</string>
 
     <string name="key_jtagVpiWordWidth">Word Width</string>
     <string name="key_jtagVpiWordWidth_tt">The width of the data pins.</string>

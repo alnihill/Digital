@@ -1067,26 +1067,20 @@ public final class Keys {
             new Key.KeyInteger("openOCDDebugLevel", 0).setMin(0).setMax(3);
 
     /**
-     * Sets the architecture that OpenOCD should expect to work with.
-     */
-    public static final Key<String> OPENOCD_TARGET_ARCH =
-            new Key<String>("openOCDTargetArch", "");
-
-    /**
-     * Sets the JTAG IR len that OpenOCD should expect.
-     */
-    public static final Key.KeyInteger JTAG_IR_LEN =
-            new Key.KeyInteger("jtagIrLen", 5);
-
-    /**
-     * Sets the JTAG ID that OpenOCD should expect.
-     */
-    public static final Key.KeyInteger JTAG_EXPECTED_ID =
-            new Key.KeyInteger("jtagExpectedId", 1);
-
-    /**
      * Sets the JTAG ID that OpenOCD should expect.
      */
     public static final Key.KeyInteger JTAG_VPI_WORD_WIDTH =
             new Key.KeyInteger("jtagVpiWordWidth", 32);
+
+    private static final String DEFAULT_OPENOCD_COMMANDS =
+            "set _CHIPNAME chip\n"
+            + "jtag newtap $_CHIPNAME cpu -irlen 5 -expected-id 1\n"
+            + "set _TARGETNAME $_CHIPNAME.cpu\n"
+            + "target create $_TARGETNAME riscv -chain-position $_TARGETNAME";
+
+    /**
+     * Sets custom commands to pass to OpenOCD via -c arguments.
+     */
+    public static final Key.LongString OPENOCD_CUSTOM_COMMANDS =
+            new Key.LongString("openOCDCustomCommands", DEFAULT_OPENOCD_COMMANDS).setRows(6).setColumns(40);
 }

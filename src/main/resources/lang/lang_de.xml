@@ -2189,14 +2189,8 @@
     <string name="key_openOCDDebugLevel">[todo]</string>
     <string name="key_openOCDDebugLevel_tt">[todo]</string>
 
-    <string name="key_openOCDTargetArch">[todo]</string>
-    <string name="key_openOCDTargetArch_tt">[todo]</string>
-
-    <string name="key_jtagIrLen">[todo]</string>
-    <string name="key_jtagIrLen_tt">[todo]</string>
-
-    <string name="key_jtagExpectedId">[todo]</string>
-    <string name="key_jtagExpectedId_tt">[todo]</string>
+    <string name="key_openOCDCustomCommands">[todo]</string>
+    <string name="key_openOCDCustomCommands_tt">[todo]</string>
 
     <string name="key_jtagVpiWordWidth">[todo]</string>
     <string name="key_jtagVpiWordWidth_tt">[todo]</string>

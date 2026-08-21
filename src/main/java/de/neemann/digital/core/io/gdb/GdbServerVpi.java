@@ -24,6 +24,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.SynchronousQueue;
@@ -51,15 +52,12 @@ public class GdbServerVpi extends Node implements Element, ModelStateObserverTyp
             .addAttribute(Keys.ROTATE)
             .addAttribute(Keys.LABEL)
             .addAttribute(Keys.OPENOCD_DEBUG_LEVEL)
-            .addAttribute(Keys.OPENOCD_TARGET_ARCH)
-            .addAttribute(Keys.JTAG_IR_LEN)
-            .addAttribute(Keys.JTAG_EXPECTED_ID)
+            .addAttribute(Keys.OPENOCD_CUSTOM_COMMANDS)
             .addAttribute(Keys.GDB_PORT)
             .addAttribute(Keys.JTAG_VPI_WORD_WIDTH);
 
     private static final int STATE_COMPLETION_TIMEOUT_MS = 100;
     private static final int PROCESS_SHUTDOWN_TIMEOUT_SECONDS = 1;
-    private static final String CHIP_NAME = "chip";
     private static final int XFER_MAX_BYTES = 512;
     private static final int OFFSET_CMD = 0;
     private static final int OFFSET_BUFFER_OUT = OFFSET_CMD + 4;
@@ -88,9 +86,7 @@ public class GdbServerVpi extends Node implements Element, ModelStateObserverTyp
     private ObservableValue clockIn;
 
     private final int openocdDebugLevel;
-    private final String openocdTargetArch;
-    private final int jtagIrLen;
-    private final int jtagExpectedId;
+    private final String openocdCustomCommands;
     private final int gdbPort;
     private final int wordWidth;
 
@@ -139,9 +135,7 @@ public class GdbServerVpi extends Node implements Element, ModelStateObserverTyp
         tdiDataOut = new ObservableValue("TDI", wordWidth).setPinDescription(DESCRIPTION);
 
         openocdDebugLevel = attributes.get(Keys.OPENOCD_DEBUG_LEVEL);
-        openocdTargetArch = attributes.get(Keys.OPENOCD_TARGET_ARCH);
-        jtagIrLen = attributes.get(Keys.JTAG_IR_LEN);
-        jtagExpectedId = attributes.get(Keys.JTAG_EXPECTED_ID);
+        openocdCustomCommands = attributes.get(Keys.OPENOCD_CUSTOM_COMMANDS);
         gdbPort = attributes.get(Keys.GDB_PORT);
     }
 
@@ -301,20 +295,23 @@ public class GdbServerVpi extends Node implements Element, ModelStateObserverTyp
         }
     }
 
-    private List<String> buildOpenOcdCommand() {
-        return Arrays.asList(
-                "-c", "adapter driver jtag_vpi",
-                "-c", "jtag_vpi set_port " + vpiPort,
-                "-c", "jtag_vpi set_address 127.0.0.1",
-                "-c", "adapter speed 10000",
-                "-c", "set _CHIPNAME " + CHIP_NAME,
-                "-c", "jtag newtap $_CHIPNAME cpu -irlen " + jtagIrLen + " -expected-id " + jtagExpectedId,
-                "-c", "set _TARGETNAME $_CHIPNAME.cpu",
-                "-c", "target create $_TARGETNAME " + openocdTargetArch + " -chain-position $_TARGETNAME",
-                "-c", "gdb_port " + gdbPort,
-                "-c", "init",
-                "-d" + openocdDebugLevel
-        );
+    List<String> buildOpenOcdCommand() {
+        List<String> cmd = new ArrayList<>();
+        cmd.add("-c");
+        cmd.add("adapter driver jtag_vpi");
+        cmd.add("-c");
+        cmd.add("jtag_vpi set_port " + vpiPort);
+        cmd.add("-c");
+        cmd.add("jtag_vpi set_address 127.0.0.1");
+        cmd.add("-c");
+        cmd.add("adapter speed 10000");
+        cmd.add("-c");
+        cmd.add("gdb_port " + gdbPort);
+        ApplicationOpenOCD.appendCustomCommands(cmd, openocdCustomCommands);
+        cmd.add("-c");
+        cmd.add("init");
+        cmd.add("-d" + openocdDebugLevel);
+        return cmd;
     }
 
     private void runServer() {
