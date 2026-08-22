@@ -2195,6 +2195,12 @@
     <string name="key_jtagVpiWordWidth">[todo]</string>
     <string name="key_jtagVpiWordWidth_tt">[todo]</string>
 
+    <string name="key_gdbCheatBurstClock">[todo]</string>
+    <string name="key_gdbCheatBurstClock_tt">[todo]</string>
+
+    <string name="key_gdbBurstFrequency">[todo]</string>
+    <string name="key_gdbBurstFrequency_tt">[todo]</string>
+
     <string name="msg_bigEndian">Big-Endian</string>
     <string name="key_bigEndian">Beim Import BigEndian verwenden.</string>
     <string name="key_bigEndian_tt">Beim Import BigEndian Bytereihenfolge verwenden.</string>

@@ -1492,8 +1492,8 @@ public final class Main extends JFrame implements ClosingWindowListener.ConfirmS
                 int threadRunnerCount = 0;
                 for (Clock c : model.getClocks()) {
                     int frequency = c.getFrequency();
+                    final RealTimeClock realTimeClock = new RealTimeClock(model, c, timerExecutor, this);
                     if (frequency > 0) {
-                        final RealTimeClock realTimeClock = new RealTimeClock(model, c, timerExecutor, this);
                         if (realTimeClock.isThreadRunner()) threadRunnerCount++;
                         realTimeClockRunning = true;
                     }

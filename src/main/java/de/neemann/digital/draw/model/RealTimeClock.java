@@ -26,9 +26,12 @@ public class RealTimeClock implements ModelStateObserverTyped {
     private final Model model;
     private final ScheduledThreadPoolExecutor executor;
     private final StatusInterface status;
-    private final int frequency;
+    private final Clock clock;
     private final ObservableValue output;
+    private final Clock.FrequencyChangeListener frequencyChangeListener;
     private Runner runner;
+    private boolean isStarted = false;
+    private int currentFrequency;
 
     /**
      * Creates a new real time clock
@@ -40,29 +43,53 @@ public class RealTimeClock implements ModelStateObserverTyped {
      */
     public RealTimeClock(Model model, Clock clock, ScheduledThreadPoolExecutor executor, StatusInterface status) {
         this.model = model;
+        this.clock = clock;
         this.executor = executor;
         this.status = status;
-        int f = clock.getFrequency();
-        if (f < 1) f = 1;
-        this.frequency = f;
         this.output = clock.getClockOutput();
+        this.currentFrequency = clock.getEffectiveFrequency();
+        this.frequencyChangeListener = this::onFrequencyChanged;
+        clock.addFrequencyListener(frequencyChangeListener);
         model.addObserver(this);
     }
 
+    private synchronized void onFrequencyChanged(int newEffectiveFrequency) {
+        this.currentFrequency = newEffectiveFrequency;
+        if (isStarted) {
+            restartRunner();
+        }
+    }
+
     @Override
-    public void handleEvent(ModelEvent event) {
+    public synchronized void handleEvent(ModelEvent event) {
         switch (event.getType()) {
             case STARTED:
-                int delayMuS = 500000 / frequency;
-                if (delayMuS < 1)
-                    runner = new ThreadRunner();
-                else
-                    runner = new RealTimeRunner(delayMuS);
+                isStarted = true;
+                this.currentFrequency = clock.getEffectiveFrequency();
+                restartRunner();
                 break;
             case CLOSED:
-                if (runner != null)
+                isStarted = false;
+                clock.removeFrequencyListener(frequencyChangeListener);
+                if (runner != null) {
                     runner.stop();
+                    runner = null;
+                }
                 break;
+        }
+    }
+
+    private void restartRunner() {
+        if (runner != null) {
+            runner.stop();
+            runner = null;
+        }
+        if (currentFrequency > 0) {
+            int delayMuS = 500000 / currentFrequency;
+            if (delayMuS < 1)
+                runner = new ThreadRunner();
+            else
+                runner = new RealTimeRunner(delayMuS, currentFrequency);
         }
     }
 
@@ -75,7 +102,9 @@ public class RealTimeClock implements ModelStateObserverTyped {
      * @return true if a thread runner is used
      */
     public boolean isThreadRunner() {
-        int delayMuS = 500000 / frequency;
+        int f = clock.getFrequency();
+        if (f < 1) return false;
+        int delayMuS = 500000 / f;
         return delayMuS < 1;
     }
 
@@ -90,10 +119,10 @@ public class RealTimeClock implements ModelStateObserverTyped {
 
         private final ScheduledFuture<?> timer;
 
-        RealTimeRunner(int delay) {
+        RealTimeRunner(int delay, int freq) {
             FrequencyCalculator frequencyCalculator;
-            if (frequency > 2000 && status != null)
-                frequencyCalculator = new FrequencyCalculator(status, frequency);
+            if (freq > 2000 && status != null)
+                frequencyCalculator = new FrequencyCalculator(status, freq);
             else
                 frequencyCalculator = null;
             timer = executor.scheduleAtFixedRate(() -> {
@@ -122,13 +151,13 @@ public class RealTimeClock implements ModelStateObserverTyped {
                 LOGGER.debug("thread start");
                 FrequencyCalculator frequencyCalculator = null;
                 if (status != null)
-                    frequencyCalculator = new FrequencyCalculator(status, frequency);
-                while (!Thread.interrupted()) {
+                    frequencyCalculator = new FrequencyCalculator(status, Integer.MAX_VALUE);
+                while (!Thread.currentThread().isInterrupted()) {
                     model.modify(() -> output.setValue(1 - output.getValue()));
                     if (frequencyCalculator != null)
                         frequencyCalculator.calc();
                 }
-            });
+            }, "RealTimeClock-ThreadRunner");
             thread.setDaemon(true);
             thread.start();
         }

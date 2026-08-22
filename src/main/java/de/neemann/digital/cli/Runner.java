@@ -64,8 +64,8 @@ public class Runner extends BasicCommand {
             boolean realTimeClockRunning = false;
             for (Clock c : clocks) {
                 int frequency = c.getFrequency();
+                final RealTimeClock realTimeClock = new RealTimeClock(model, c, timerExecutor, null);
                 if (frequency > 0) {
-                    final RealTimeClock realTimeClock = new RealTimeClock(model, c, timerExecutor, null);
                     if (realTimeClock.isThreadRunner()) threadRunnerCount++;
                     realTimeClockRunning = true;
                 }

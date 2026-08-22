@@ -54,10 +54,13 @@ public class GdbServerVpi extends Node implements Element, ModelStateObserverTyp
             .addAttribute(Keys.OPENOCD_DEBUG_LEVEL)
             .addAttribute(Keys.OPENOCD_CUSTOM_COMMANDS)
             .addAttribute(Keys.GDB_PORT)
-            .addAttribute(Keys.JTAG_VPI_WORD_WIDTH);
+            .addAttribute(Keys.JTAG_VPI_WORD_WIDTH)
+            .addAttribute(Keys.GDB_CHEAT_BURST_CLOCK)
+            .addAttribute(Keys.GDB_BURST_FREQUENCY);
 
     private static final int STATE_COMPLETION_TIMEOUT_MS = 100;
     private static final int PROCESS_SHUTDOWN_TIMEOUT_SECONDS = 1;
+    private static final int BURST_IDLE_TIMEOUT_MS = 50;
     private static final int XFER_MAX_BYTES = 512;
     private static final int OFFSET_CMD = 0;
     private static final int OFFSET_BUFFER_OUT = OFFSET_CMD + 4;
@@ -89,6 +92,22 @@ public class GdbServerVpi extends Node implements Element, ModelStateObserverTyp
     private final String openocdCustomCommands;
     private final int gdbPort;
     private final int wordWidth;
+    private final boolean burstClockEnabled;
+    private final int burstFrequency;
+
+    private Model model;
+
+    // [Hack: Clock Burst]
+    // Temporarily bursts the simulation clock to high speed during active VPI operations.
+    private final java.util.concurrent.ScheduledExecutorService burstScheduler =
+            java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "GdbServerVpi-BurstTimer");
+                t.setDaemon(true);
+                return t;
+            });
+    private java.util.concurrent.ScheduledFuture<?> burstReleaseFuture;
+    private boolean burstActive = false;
+    private final Object burstLock = new Object();
 
     private boolean lastClock;
     private boolean lastAck;
@@ -137,6 +156,8 @@ public class GdbServerVpi extends Node implements Element, ModelStateObserverTyp
         openocdDebugLevel = attributes.get(Keys.OPENOCD_DEBUG_LEVEL);
         openocdCustomCommands = attributes.get(Keys.OPENOCD_CUSTOM_COMMANDS);
         gdbPort = attributes.get(Keys.GDB_PORT);
+        burstClockEnabled = attributes.get(Keys.GDB_CHEAT_BURST_CLOCK);
+        burstFrequency = attributes.get(Keys.GDB_BURST_FREQUENCY);
     }
 
     @Override
@@ -163,6 +184,7 @@ public class GdbServerVpi extends Node implements Element, ModelStateObserverTyp
 
     @Override
     public void init(Model model) throws NodeException {
+        this.model = model;
         model.addObserver(this);
     }
 
@@ -187,12 +209,62 @@ public class GdbServerVpi extends Node implements Element, ModelStateObserverTyp
      */
     public void close() {
         shuttingDown = true;
+        releaseClockBurst();
+        burstScheduler.shutdownNow();
         stopOpenOCD();
         closeNetworkResources();
 
         // Unblock any thread stuck waiting on the queues so it can exit cleanly
         pendingOps.offer(new VpiOp(CMD_STOP_SIMU, 0, 0, 0));
         completedOps.offer(new VpiResult(0));
+    }
+
+    /**
+     * [Hack: Clock Burst]
+     * Triggers or extends a clock burst while GDB/JTAG VPI operations are active.
+     */
+    void triggerClockBurst() {
+        if (!burstClockEnabled || model == null || clockIn == null)
+            return;
+        synchronized (burstLock) {
+            if (burstReleaseFuture != null) {
+                burstReleaseFuture.cancel(false);
+            }
+            if (!burstActive) {
+                burstActive = true;
+                model.requestClockBurst(clockIn, this, burstFrequency);
+            }
+            burstReleaseFuture = burstScheduler.schedule(this::releaseClockBurst, BURST_IDLE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        }
+    }
+
+    /**
+     * [Hack: Clock Burst]
+     * Releases the active clock burst, restoring normal simulation clock speed.
+     */
+    void releaseClockBurst() {
+        synchronized (burstLock) {
+            if (burstActive) {
+                burstActive = false;
+                if (model != null) {
+                    model.releaseClockBurst(this);
+                }
+            }
+        }
+    }
+
+    boolean isBurstClockEnabled() {
+        return burstClockEnabled;
+    }
+
+    int getBurstFrequency() {
+        return burstFrequency;
+    }
+
+    boolean isBurstActive() {
+        synchronized (burstLock) {
+            return burstActive;
+        }
     }
 
     private void stopOpenOCD() {
@@ -374,20 +446,27 @@ public class GdbServerVpi extends Node implements Element, ModelStateObserverTyp
         byte[] bufferIn;
         switch (cmd) {
             case CMD_RESET:
+                triggerClockBurst();
                 submitOpAndAwait(CMD_RESET, 0, 0, 0);
+                triggerClockBurst();
                 break;
             case CMD_TMS_SEQ:
+                triggerClockBurst();
                 bufferOut = Arrays.copyOfRange(header, OFFSET_BUFFER_OUT, OFFSET_BUFFER_OUT + XFER_MAX_BYTES);
                 processChunkedOp(CMD_TMS_SEQ, nbBits, bufferOut, null);
+                triggerClockBurst();
                 break;
             case CMD_SCAN_CHAIN:
             case CMD_SCAN_CHAIN_FLIP_TMS:
+                triggerClockBurst();
                 bufferOut = Arrays.copyOfRange(header, OFFSET_BUFFER_OUT, OFFSET_BUFFER_OUT + XFER_MAX_BYTES);
                 bufferIn = new byte[XFER_MAX_BYTES];
                 processChunkedOp(cmd, nbBits, bufferOut, bufferIn);
                 sendVpiReply(out, cmd, length, nbBits, bufferIn);
+                triggerClockBurst();
                 break;
             case CMD_STOP_SIMU:
+                triggerClockBurst();
                 submitOpAndAwait(CMD_STOP_SIMU, 0, 0, 0);
                 System.out.println("GdbServerVpi: received CMD_STOP_SIMU.");
                 break;
@@ -402,6 +481,7 @@ public class GdbServerVpi extends Node implements Element, ModelStateObserverTyp
         int consumed = 0;
         int remaining = nbBits;
         while (remaining > 0) {
+            triggerClockBurst();
             int chunkBits = Math.min(remaining, wordWidth);
             boolean isLastChunk = chunkBits == remaining;
 
@@ -414,6 +494,7 @@ public class GdbServerVpi extends Node implements Element, ModelStateObserverTyp
             long tdiData = (cmd == CMD_TMS_SEQ) ? 0 : word;
 
             VpiResult result = submitOpAndAwait(opCmd, chunkBits, tmsData, tdiData);
+            triggerClockBurst();
 
             if (replyBuffer != null)
                 longToBits(replyBuffer, consumed, result.tdoData, chunkBits);

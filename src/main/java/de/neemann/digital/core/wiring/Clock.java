@@ -93,4 +93,90 @@ public class Clock implements Element {
     public String getClockPin() {
         return clockPin;
     }
+
+    /**
+     * Listener for clock frequency changes (e.g. from burst requests).
+     */
+    public interface FrequencyChangeListener {
+        /**
+         * Called when the effective frequency of the clock changes.
+         *
+         * @param newEffectiveFrequency the new effective frequency in Hz
+         */
+        void frequencyChanged(int newEffectiveFrequency);
+    }
+
+    private final java.util.HashMap<Object, Integer> burstRequests = new java.util.HashMap<>();
+    private final java.util.ArrayList<FrequencyChangeListener> frequencyChangeListeners = new java.util.ArrayList<>();
+
+    /**
+     * [Hack: Clock Burst]
+     * Requests a temporary frequency burst on this clock.
+     * The effective frequency will be the maximum of the configured base frequency and all active burst requests.
+     *
+     * @param requester the object requesting the burst
+     * @param burstFrequency the frequency in Hz to burst to
+     */
+    public synchronized void requestBurst(Object requester, int burstFrequency) {
+        if (burstFrequency < 1)
+            burstFrequency = 1;
+        burstRequests.put(requester, burstFrequency);
+        notifyFrequencyChange();
+    }
+
+    /**
+     * [Hack: Clock Burst]
+     * Releases a previously requested frequency burst on this clock.
+     *
+     * @param requester the object releasing the burst
+     */
+    public synchronized void releaseBurst(Object requester) {
+        if (burstRequests.remove(requester) != null) {
+            notifyFrequencyChange();
+        }
+    }
+
+    /**
+     * @return the effective frequency taking active [Hack] burst requests into account
+     */
+    public synchronized int getEffectiveFrequency() {
+        if (burstRequests.isEmpty())
+            return frequency;
+        int max = frequency;
+        for (int f : burstRequests.values()) {
+            if (f > max)
+                max = f;
+        }
+        return max;
+    }
+
+    /**
+     * Adds a listener that gets notified when the effective frequency changes.
+     *
+     * @param listener the listener to add
+     */
+    public synchronized void addFrequencyListener(FrequencyChangeListener listener) {
+        if (!frequencyChangeListeners.contains(listener))
+            frequencyChangeListeners.add(listener);
+    }
+
+    /**
+     * Removes a frequency change listener.
+     *
+     * @param listener the listener to remove
+     */
+    public synchronized void removeFrequencyListener(FrequencyChangeListener listener) {
+        frequencyChangeListeners.remove(listener);
+    }
+
+    private void notifyFrequencyChange() {
+        int eff = getEffectiveFrequency();
+        java.util.List<FrequencyChangeListener> copy;
+        synchronized (this) {
+            copy = new java.util.ArrayList<>(frequencyChangeListeners);
+        }
+        for (FrequencyChangeListener l : copy) {
+            l.frequencyChanged(eff);
+        }
+    }
 }

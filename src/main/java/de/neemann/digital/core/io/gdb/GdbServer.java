@@ -47,10 +47,14 @@ public class GdbServer extends Node implements Element, ModelStateObserverTyped 
             .addAttribute(Keys.LABEL)
             .addAttribute(Keys.OPENOCD_DEBUG_LEVEL)
             .addAttribute(Keys.OPENOCD_CUSTOM_COMMANDS)
-            .addAttribute(Keys.GDB_PORT);
+            .addAttribute(Keys.GDB_PORT)
+            .addAttribute(Keys.GDB_CHEAT_BURST_CLOCK)
+            .addAttribute(Keys.GDB_BURST_FREQUENCY);
 
     private static final int STATE_COMPLETION_TIMEOUT_MS = 100;
     private static final int PROCESS_SHUTDOWN_TIMEOUT_SECONDS = 1;
+    private static final int BURST_IDLE_TIMEOUT_MS = 50;
+
     private final ObservableValue tckOut;
     private final ObservableValue tmsOut;
     private final ObservableValue tdiOut;
@@ -60,6 +64,22 @@ public class GdbServer extends Node implements Element, ModelStateObserverTyped 
     private final int openocdDebugLevel;
     private final String openocdCustomCommands;
     private final int gdbPort;
+    private final boolean burstClockEnabled;
+    private final int burstFrequency;
+
+    private Model model;
+
+    // [Hack: Clock Burst]
+    // Temporarily bursts the simulation clock to high speed during active JTAG bitbang operations.
+    private final java.util.concurrent.ScheduledExecutorService burstScheduler =
+            java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "GdbServer-BurstTimer");
+                t.setDaemon(true);
+                return t;
+            });
+    private java.util.concurrent.ScheduledFuture<?> burstReleaseFuture;
+    private boolean burstActive = false;
+    private final Object burstLock = new Object();
 
     private boolean lastClock;
     private boolean currentTdo;
@@ -92,6 +112,8 @@ public class GdbServer extends Node implements Element, ModelStateObserverTyped 
         openocdDebugLevel = attributes.get(Keys.OPENOCD_DEBUG_LEVEL);
         openocdCustomCommands = attributes.get(Keys.OPENOCD_CUSTOM_COMMANDS);
         gdbPort = attributes.get(Keys.GDB_PORT);
+        burstClockEnabled = attributes.get(Keys.GDB_CHEAT_BURST_CLOCK);
+        burstFrequency = attributes.get(Keys.GDB_BURST_FREQUENCY);
     }
 
     @Override
@@ -117,6 +139,7 @@ public class GdbServer extends Node implements Element, ModelStateObserverTyped 
 
     @Override
     public void init(Model model) throws NodeException {
+        this.model = model;
         model.addObserver(this);
     }
 
@@ -141,12 +164,62 @@ public class GdbServer extends Node implements Element, ModelStateObserverTyped 
      */
     public void close() {
         shuttingDown = true;
+        releaseClockBurst();
+        burstScheduler.shutdownNow();
         stopOpenOCD();
         closeNetworkResources();
 
         // Unblock any thread stuck waiting on the queues so it can exit cleanly
         pendingState.offer(new PinState(false, false, false));
         completedState.offer(true);
+    }
+
+    /**
+     * [Hack: Clock Burst]
+     * Triggers or extends a clock burst while GDB/JTAG operations are active.
+     */
+    void triggerClockBurst() {
+        if (!burstClockEnabled || model == null || clockIn == null)
+            return;
+        synchronized (burstLock) {
+            if (burstReleaseFuture != null) {
+                burstReleaseFuture.cancel(false);
+            }
+            if (!burstActive) {
+                burstActive = true;
+                model.requestClockBurst(clockIn, this, burstFrequency);
+            }
+            burstReleaseFuture = burstScheduler.schedule(this::releaseClockBurst, BURST_IDLE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        }
+    }
+
+    /**
+     * [Hack: Clock Burst]
+     * Releases the active clock burst, restoring normal simulation clock speed.
+     */
+    void releaseClockBurst() {
+        synchronized (burstLock) {
+            if (burstActive) {
+                burstActive = false;
+                if (model != null) {
+                    model.releaseClockBurst(this);
+                }
+            }
+        }
+    }
+
+    boolean isBurstClockEnabled() {
+        return burstClockEnabled;
+    }
+
+    int getBurstFrequency() {
+        return burstFrequency;
+    }
+
+    boolean isBurstActive() {
+        synchronized (burstLock) {
+            return burstActive;
+        }
     }
 
     private void stopOpenOCD() {
@@ -303,6 +376,7 @@ public class GdbServer extends Node implements Element, ModelStateObserverTyped 
                 break;
             case '0': case '1': case '2': case '3':
             case '4': case '5': case '6': case '7':
+                triggerClockBurst();
                 int val = cmd - '0';
                 boolean tdi = (val & 1) != 0;
                 boolean tms = ((val >> 1) & 1) != 0;
@@ -311,8 +385,10 @@ public class GdbServer extends Node implements Element, ModelStateObserverTyped 
                 // Queue state and block until schematic ticks it
                 pendingState.put(new PinState(tck, tms, tdi));
                 completedState.take();
+                triggerClockBurst();
                 break;
             case 'R':
+                triggerClockBurst();
                 // Read TDO asynchronously from last known state
                 out.write(currentTdo ? '1' : '0');
                 out.flush();

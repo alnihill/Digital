@@ -1771,6 +1771,12 @@
     <string name="key_jtagVpiWordWidth">Word Width</string>
     <string name="key_jtagVpiWordWidth_tt">The width of the data pins.</string>
 
+    <string name="key_gdbCheatBurstClock">Burst Clock [Hack]</string>
+    <string name="key_gdbCheatBurstClock_tt">[Hack] Temporarily bursts the simulation clock to high speed when GDB/JTAG requests are active, dramatically speeding up debugging while allowing normal clock speed during target execution.</string>
+
+    <string name="key_gdbBurstFrequency">Burst Frequency (Hz)</string>
+    <string name="key_gdbBurstFrequency_tt">The frequency to burst the simulation clock to during active GDB/JTAG operations.</string>
+
     <string name="msg_bigEndian">Big-Endian</string>
     <string name="key_bigEndian">Use big endian at import.</string>
     <string name="key_bigEndian_tt">Use big endian byte order at import.</string>

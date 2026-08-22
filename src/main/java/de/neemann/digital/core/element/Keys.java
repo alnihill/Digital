@@ -1083,4 +1083,19 @@ public final class Keys {
      */
     public static final Key.LongString OPENOCD_CUSTOM_COMMANDS =
             new Key.LongString("openOCDCustomCommands", DEFAULT_OPENOCD_COMMANDS).setRows(6).setColumns(40);
+
+    /**
+     * [Hack] Enables bursting the simulation clock up to high speed during GDB/JTAG operations.
+     */
+    public static final Key<Boolean> GDB_CHEAT_BURST_CLOCK =
+            new Key<>("gdbCheatBurstClock", false);
+
+    /**
+     * [Hack] The frequency to burst the simulation clock to during active GDB/JTAG operations.
+     */
+    public static final Key<Integer> GDB_BURST_FREQUENCY =
+            new Key.KeyInteger("gdbBurstFrequency", Integer.MAX_VALUE)
+                    .setComboBoxValues(1000, 5000, 10000, 50000, 100000, 500000, Integer.MAX_VALUE)
+                    .setMin(1)
+                    .setDependsOn(GDB_CHEAT_BURST_CLOCK);
 }
