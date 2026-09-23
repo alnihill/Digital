@@ -110,18 +110,30 @@ public class Clock implements Element {
     private final java.util.ArrayList<FrequencyChangeListener> frequencyChangeListeners = new java.util.ArrayList<>();
 
     /**
+     * @return true if this clock is configured to automatically pulse
+     */
+    public boolean isAutoPulse() {
+        return frequency > 0;
+    }
+
+    /**
      * [Hack: Clock Burst]
      * Requests a temporary frequency burst on this clock.
      * The effective frequency will be the maximum of the configured base frequency and all active burst requests.
+     * Only activates if the clock is configured to automatically pulse (frequency > 0).
      *
      * @param requester the object requesting the burst
      * @param burstFrequency the frequency in Hz to burst to
+     * @return true if the burst was activated, false otherwise
      */
-    public synchronized void requestBurst(Object requester, int burstFrequency) {
+    public synchronized boolean requestBurst(Object requester, int burstFrequency) {
+        if (!isAutoPulse())
+            return false;
         if (burstFrequency < 1)
             burstFrequency = 1;
         burstRequests.put(requester, burstFrequency);
         notifyFrequencyChange();
+        return true;
     }
 
     /**
@@ -140,7 +152,7 @@ public class Clock implements Element {
      * @return the effective frequency taking active [Hack] burst requests into account
      */
     public synchronized int getEffectiveFrequency() {
-        if (burstRequests.isEmpty())
+        if (!isAutoPulse() || burstRequests.isEmpty())
             return frequency;
         int max = frequency;
         for (int f : burstRequests.values()) {

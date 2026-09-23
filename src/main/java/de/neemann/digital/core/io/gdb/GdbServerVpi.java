@@ -227,14 +227,17 @@ public class GdbServerVpi extends Node implements Element, ModelStateObserverTyp
         if (!burstClockEnabled || model == null || clockIn == null)
             return;
         synchronized (burstLock) {
-            if (burstReleaseFuture != null) {
-                burstReleaseFuture.cancel(false);
+            if (burstActive) {
+                if (burstReleaseFuture != null) {
+                    burstReleaseFuture.cancel(false);
+                }
+                burstReleaseFuture = burstScheduler.schedule(this::releaseClockBurst, BURST_IDLE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+            } else {
+                if (model.requestClockBurst(clockIn, this, burstFrequency)) {
+                    burstActive = true;
+                    burstReleaseFuture = burstScheduler.schedule(this::releaseClockBurst, BURST_IDLE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+                }
             }
-            if (!burstActive) {
-                burstActive = true;
-                model.requestClockBurst(clockIn, this, burstFrequency);
-            }
-            burstReleaseFuture = burstScheduler.schedule(this::releaseClockBurst, BURST_IDLE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
         }
     }
 

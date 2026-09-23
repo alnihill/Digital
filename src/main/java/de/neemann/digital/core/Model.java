@@ -654,22 +654,23 @@ public class Model implements Iterable<Node>, SyncAccess {
     /**
      * [Hack: Clock Burst]
      * Requests a simulation clock frequency burst on the clock connected to clockIn.
-     * If clockIn is null or no matching clock is found in the model, no burst is performed.
+     * If clockIn is null or no matching clock is found in the model, or the clock is not set to automatically pulse, no burst is performed.
      * Used by debug server components (e.g. GdbServer, GdbServerVpi) to speed up execution during active operations.
      *
      * @param clockIn the clock input observable value
      * @param requester the object requesting the burst
      * @param burstFrequency the frequency in Hz to burst to
+     * @return true if the burst was activated, false otherwise
      */
-    public void requestClockBurst(ObservableValue clockIn, Object requester, int burstFrequency) {
+    public boolean requestClockBurst(ObservableValue clockIn, Object requester, int burstFrequency) {
         if (clockIn != null) {
             for (Clock c : clocks) {
                 if (c.getClockOutput() == clockIn) {
-                    c.requestBurst(requester, burstFrequency);
-                    break;
+                    return c.requestBurst(requester, burstFrequency);
                 }
             }
         }
+        return false;
     }
 
     /**
