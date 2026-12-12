@@ -75,6 +75,7 @@ public class FileMapper extends Node implements Element {
     private final long addrSize;
     private final long addrHandle;
     private static final long DATA_WINDOW = 0x1000;
+    private static final int MAX_FILE_SIZE = 16 * 1024 * 1024;
 
     // Standard Command Constants
     private static final int CMD_OPEN_READ   = 1; // Read-only. Fails if missing.
@@ -83,14 +84,14 @@ public class FileMapper extends Node implements Element {
     private static final int CMD_SAVE        = 4; // Flushes buffer to disk.
 
     /**
-     * Per-handle file state: the data buffer, the last operation's status,
-     * and a flag marking whether the buffer is allowed to be saved.
+     * Per-handle file state: the backing buffer, logical size, the last operation's
+     * status, and a flag marking whether the buffer is allowed to be saved.
      */
     private static final class FileSlot {
         private byte[] data = new byte[0];
+        private int size = 0;
         private int status = 0; // 0=Idle, 1=Success, 2=Not Found, 3=Error
         private boolean writable = false;
-        private boolean isRam = false;
         private String path = "";
     }
 
@@ -143,6 +144,26 @@ public class FileMapper extends Node implements Element {
         return slots.computeIfAbsent(handle, h -> new FileSlot());
     }
 
+    private void resetSlot(FileSlot slot, boolean writable, String path, int status) {
+        slot.data = new byte[0];
+        slot.size = 0;
+        slot.writable = writable;
+        slot.path = path;
+        slot.status = status;
+    }
+
+    private boolean ensureCapacity(FileSlot slot, long needed) {
+        if (needed < 0 || needed > MAX_FILE_SIZE) {
+            slot.status = 3;
+            return false;
+        }
+        if (needed > slot.data.length) {
+            long newCap = Math.min(MAX_FILE_SIZE, Math.max(needed, (long) slot.data.length * 2));
+            slot.data = Arrays.copyOf(slot.data, (int) newCap);
+        }
+        return true;
+    }
+
     private void writeWord(byte[] buffer, int offset, long data) {
         if (offset < 0) return;
         for (int i = 0; i < bytesPerWord; i++) {
@@ -180,18 +201,19 @@ public class FileMapper extends Node implements Element {
                 executeCommand((int) maskToWord(data));
             } else if (rawAddr == addrSize) {
                 FileSlot slot = slotFor(currentHandle);
-                if (slot.writable) {
-                    int newSize = Math.max(0, (int) maskToWord(data));
-                    slot.data = Arrays.copyOf(slot.data, newSize);
+                long rawSize = maskToWord(data);
+                if (slot.writable && ensureCapacity(slot, rawSize)) {
+                    int newSize = (int) rawSize;
+                    if (newSize < slot.data.length) {
+                        Arrays.fill(slot.data, newSize, slot.data.length, (byte) 0);
+                    }
+                    slot.size = newSize;
                 }
             } else if (rawAddr >= DATA_WINDOW) {
                 FileSlot slot = slotFor(currentHandle);
-                int byteOffset = (int) (rawAddr - DATA_WINDOW);
-                if (slot.writable) {
-                    if (byteOffset + bytesPerWord > slot.data.length) {
-                        slot.data = Arrays.copyOf(slot.data, byteOffset + bytesPerWord);
-                    }
-                    writeWord(slot.data, byteOffset, data);
+                long byteOffset = rawAddr - DATA_WINDOW;
+                if (slot.writable && ensureCapacity(slot, byteOffset + bytesPerWord)) {
+                    writeWord(slot.data, (int) byteOffset, data);
                 }
             }
         }
@@ -218,10 +240,11 @@ public class FileMapper extends Node implements Element {
         } else if (rawAddr == addrStatus) {
             return (int) maskToWord(slotFor(currentHandle).status);
         } else if (rawAddr == addrSize) {
-            return (int) maskToWord(slotFor(currentHandle).data.length);
+            return (int) maskToWord(slotFor(currentHandle).size);
         } else if (rawAddr >= DATA_WINDOW) {
-            int byteOffset = (int) (rawAddr - DATA_WINDOW);
-            return readWord(slotFor(currentHandle).data, byteOffset);
+            long byteOffset = rawAddr - DATA_WINDOW;
+            FileSlot slot = slotFor(currentHandle);
+            return byteOffset >= slot.data.length ? 0 : readWord(slot.data, (int) byteOffset);
         }
         return 0;
     }
@@ -249,86 +272,60 @@ public class FileMapper extends Node implements Element {
         switch (cmd) {
             case CMD_OPEN_READ:
                 if (path.isEmpty()) {
-                    slot.data = new byte[0];
-                    slot.writable = false;
-                    slot.isRam = true;
-                    slot.path = "";
-                    slot.status = 1; // Success
+                    resetSlot(slot, false, "", 1);
                 } else {
-                    slot.path = path;
-                    slot.isRam = false;
                     loadFromDisk(slot, path, false, false);
                 }
                 break;
             case CMD_OPEN_WRITE:
-                if (path.isEmpty()) {
-                    slot.data = new byte[0];
-                    slot.writable = true;
-                    slot.isRam = true;
-                    slot.path = "";
-                    slot.status = 1; // Success
-                } else {
-                    slot.data = new byte[0];
-                    slot.writable = true;
-                    slot.isRam = false;
-                    slot.path = path;
-                    slot.status = 1; // Success
-                }
+                resetSlot(slot, true, path, 1);
                 break;
             case CMD_OPEN_RW:
                 if (path.isEmpty()) {
-                    slot.data = new byte[0];
-                    slot.writable = true;
-                    slot.isRam = true;
-                    slot.path = "";
-                    slot.status = 1; // Success
+                    resetSlot(slot, true, "", 1);
                 } else {
-                    slot.path = path;
-                    slot.isRam = false;
                     loadFromDisk(slot, path, true, true);
                 }
                 break;
             case CMD_SAVE:
                 if (!slot.writable) {
                     slot.status = 3; // Error - not writable
-                } else if (!path.isEmpty()) {
-                    slot.path = path;
-                    slot.isRam = false;
-                    saveToDisk(slot, slot.path);
-                } else if (!slot.path.isEmpty()) {
-                    saveToDisk(slot, slot.path);
-                } else if (slot.isRam || slot.path.isEmpty()) {
-                    slot.status = 1; // Success (no-op for RAM)
                 } else {
-                    slot.status = 3;
+                    if (!path.isEmpty()) {
+                        slot.path = path;
+                    }
+                    if (slot.path.isEmpty()) {
+                        slot.status = 1; // RAM slot (no-op)
+                    } else {
+                        saveToDisk(slot, slot.path);
+                    }
                 }
                 break;
             default:
                 slot.status = 3; // Unknown Command Error
                 break;
         }
+        Arrays.fill(pathBuffer, (byte) 0);
     }
 
     private void loadFromDisk(FileSlot slot, String pathString, boolean writable, boolean createIfMissing) {
         try {
             File f = getResolvedFile(pathString);
             if (f.exists() && f.isFile()) {
-                slot.data = Files.readAllBytes(f.toPath());
-                slot.writable = writable;
-                slot.status = 1; // Success
-            } else if (createIfMissing) {
-                slot.data = new byte[0];
-                slot.writable = writable;
-                slot.status = 1; // Success (Virtually created in memory)
+                if (f.length() > MAX_FILE_SIZE) {
+                    resetSlot(slot, false, pathString, 3);
+                } else {
+                    slot.data = Files.readAllBytes(f.toPath());
+                    slot.size = slot.data.length;
+                    slot.writable = writable;
+                    slot.path = pathString;
+                    slot.status = 1; // Success
+                }
             } else {
-                slot.data = new byte[0];
-                slot.writable = writable;
-                slot.status = 2; // Not Found
+                resetSlot(slot, writable, pathString, createIfMissing ? 1 : 2);
             }
         } catch (IOException e) {
-            slot.data = new byte[0];
-            slot.writable = false;
-            slot.status = 3; // Error
+            resetSlot(slot, false, pathString, 3); // Error
             System.err.println("FileMapper Load Error: " + e.getMessage());
         }
     }
@@ -340,7 +337,9 @@ public class FileMapper extends Node implements Element {
         }
         try {
             File f = getResolvedFile(pathString);
-            Files.write(f.toPath(), slot.data);
+            int outSize = Math.max(0, Math.min(slot.size, slot.data.length));
+            byte[] out = (outSize == slot.data.length) ? slot.data : Arrays.copyOf(slot.data, outSize);
+            Files.write(f.toPath(), out);
             slot.status = 1; // Success
         } catch (IOException e) {
             slot.status = 3; // IO Error
