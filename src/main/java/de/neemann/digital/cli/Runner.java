@@ -24,6 +24,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 
 /**
@@ -86,13 +87,22 @@ public class Runner extends BasicCommand {
                         .preInit(model);
             }
 
+            CountDownLatch closed = new CountDownLatch(1);
             model.addObserver(event -> {
                 if (event.getType() == ModelEventType.POSTCLOSED) {
                     timerExecutor.shutdownNow();
+                    closed.countDown();
                 }
             }, ModelEventType.POSTCLOSED);
 
             model.init();
+            try {
+                closed.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                model.close();
+                timerExecutor.shutdownNow();
+            }
         } catch (Exception e) {
             throw new CLIException(Lang.get("cli_errorRunningCircuit"), e);
         }
